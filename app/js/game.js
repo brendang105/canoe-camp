@@ -5,17 +5,33 @@ const params = new URLSearchParams(location.search);
 const SPEED = Math.max(1, Number(params.get('speed')) || 1); // dev only: FT_SPEED=60 runs a 25 min focus in 25 s
 const Desk = window.desk || { toggleMini: async () => false, close() {}, minimize() {}, attention() {}, onMini() {} };
 
-const DUR = { focus: 25 * 60, short: 5 * 60, long: 15 * 60 };
-const CYCLE = 4;
+// Timer lengths come from settings (minutes); a change applies from the next phase.
+const DUR = { get focus() { return settings.focusMin * 60; }, get short() { return settings.shortMin * 60; }, get long() { return settings.longMin * 60; } };
+const cycleLen = () => settings.cycle;   // focus sessions before the long break
+const TIMER_STEPS = {
+  focusMin: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90],
+  shortMin: [1, 2, 3, 4, 5, 7, 10, 15],
+  longMin: [5, 10, 15, 20, 25, 30, 45, 60],
+  cycle: [1, 2, 3, 4, 5, 6, 8],
+};
+const VOL_STEPS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const TASKS = {
   shoreFishing: { name: 'Shore fishing', blurb: 'Cast from the granite point and watch the bobber.', scene: 'fish', breakLabel: 'Walking back' },
   canoeFishing: { name: 'Canoe fishing', blurb: 'Drift off the point with a line out and the loons for company.', scene: 'canoe', breakScene: 'canoe', breakLabel: 'Paddling back' },
+  cooking: { name: 'Cooking', blurb: 'Fry your latest catch on the grate, then eat by the fire.', scene: 'cook', breakScene: 'cook', breakLabel: 'Eating', cooks: true },
 };
 
 // ---------- settings ----------
 const SETTINGS_KEY = 'canoeCamp.settings.v1';
-const settings = Object.assign({ time: 'auto', weather: 'auto', chime: true }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
+const settings = Object.assign({ time: 'auto', weather: 'auto', chime: true, focusMin: 25, shortMin: 5, longMin: 15, cycle: 4, ambience: 0.6 },
+  JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+
+// ---------- cooler: fish you caught, waiting to be cooked (newest last) ----------
+const COOLER_KEY = 'canoeCamp.cooler.v1';
+const cooler = JSON.parse(localStorage.getItem(COOLER_KEY) || '[]');
+const saveCooler = () => localStorage.setItem(COOLER_KEY, JSON.stringify(cooler.slice(-12)));
+const dishName = (fish) => (fish ? FISH[fish].name : 'Potatoes and onions');
 
 // ---------- game state ----------
 const game = {
@@ -26,9 +42,10 @@ const game = {
   endAt: 0, remain: DUR.focus,
   count: 0,            // focus sessions finished in this cycle
   catch: null,
+  dish: undefined,     // cooking: the fish in the pan (null = potatoes and onions)
 };
 
-const SCENES = { fish: FishScene, canoe: CanoeScene, trail: TrailScene };
+const SCENES = { fish: FishScene, canoe: CanoeScene, trail: TrailScene, cook: CookScene };
 function currentScene() {
   if (game.screen === 'home') return { scene: CampScene, mode: 'idle' };
   const task = TASKS[game.task];
@@ -50,6 +67,7 @@ function startPhase(p) {
   game.paused = false;
   game.endAt = Date.now() + (game.remain * 1000) / SPEED;
   if (p === 'short') TrailScene.scroll = 0;
+  if (p === 'focus' && TASKS[game.task] && TASKS[game.task].cooks) game.dish = cooler.length ? cooler[cooler.length - 1] : null;
   UI.sync();
 }
 
@@ -58,8 +76,15 @@ function phaseDone() {
   Desk.attention();
   if (game.phase === 'focus') {
     game.count++;
-    game.catch = rollCatch();
-    startPhase(game.count >= CYCLE ? 'long' : 'short');
+    if (TASKS[game.task].cooks) {
+      game.catch = game.dish;                      // what's on your plate for the break
+      const ci = game.dish ? cooler.lastIndexOf(game.dish) : -1;
+      if (ci >= 0) { cooler.splice(ci, 1); saveCooler(); }
+    } else {
+      game.catch = rollCatch();
+      if (game.catch) { cooler.push(game.catch); saveCooler(); }
+    }
+    startPhase(game.count >= cycleLen() ? 'long' : 'short');
   } else {
     if (game.phase === 'long') game.count = 0;
     game.phase = 'ready';
@@ -109,6 +134,13 @@ function chime() {
   } catch (_) { /* audio unavailable */ }
 }
 
+// ---------- ambience: follows the scene; keeps playing while the window is minimized ----------
+setInterval(() => {
+  const { scene, mode, hour } = currentScene();
+  Ambience.update({ scene: scene.id, mode, phase: game.phase, running: game.running && !game.paused, hour: activeHour(hour),
+    wx: activeWeather(), vol: settings.ambience, clock: tSec, visible: !document.hidden });
+}, 250);
+
 // ---------- lighting + layer cache ----------
 const layerCache = new Map();
 function activeWeather() { return settings.weather === 'auto' ? AutoWeather.get() : settings.weather; }
@@ -149,8 +181,8 @@ function drawHUD(ctx, L, t) {
   const task = TASKS[game.task];
   const title = game.phase === 'short' ? 'Break' : game.phase === 'long' ? 'Long break' : task.name;
   let sub;
-  if (game.phase === 'focus' || game.phase === 'ready') sub = `Focus ${Math.min(game.count + 1, CYCLE)}/${CYCLE}`;
-  else if (game.phase === 'short') sub = `${task.breakLabel} · ${game.catch ? FISH[game.catch].name : 'skunked'}`;
+  if (game.phase === 'focus' || game.phase === 'ready') sub = `Focus ${Math.min(game.count + 1, cycleLen())}/${cycleLen()}` + (task.cooks && game.dish !== undefined ? ` · ${dishName(game.dish)}` : '');
+  else if (game.phase === 'short') sub = `${task.breakLabel} · ${task.cooks ? dishName(game.catch) : game.catch ? FISH[game.catch].name : 'skunked'}`;
   else sub = 'Night at camp';
   if (game.phase === 'ready') sub = 'Ready · ' + sub;
   const timeStr = fmt(game.phase === 'ready' ? DUR.focus : game.remain);
@@ -162,7 +194,8 @@ function drawHUD(ctx, L, t) {
   if (!blink) drawText(ctx, timeStr, 160, 13, cream, { big: true, scale: 2, align: 'center' });
   drawText(ctx, game.paused ? 'Paused' : sub, 160, 31, dim, { align: 'center' });
   // session pips
-  for (let i = 0; i < CYCLE; i++) rect(ctx, 160 - CYCLE * 3 + i * 6 + 1, 41, 4, 2, i < game.count ? '#e8b04a' : 'rgba(243,234,214,0.3)');
+  const n = cycleLen();
+  for (let i = 0; i < n; i++) rect(ctx, 160 - n * 3 + i * 6 + 1, 41, 4, 2, i < game.count ? '#e8b04a' : 'rgba(243,234,214,0.3)');
 }
 
 // ---------- render loop (~12 fps, skipped while hidden) ----------
@@ -202,13 +235,18 @@ const UI = {
     $('settingsPanel').hidden = this.panel !== 'settings';
     $('taskControls').hidden = home;
     $('startBtn').hidden = home || game.phase !== 'ready';
-    $('startBtn').textContent = `Start focus ${Math.min(game.count + 1, CYCLE)}/${CYCLE}`;
+    $('startBtn').textContent = `Start focus ${Math.min(game.count + 1, cycleLen())}/${cycleLen()}`;
     $('pauseBtn').textContent = game.paused ? 'Resume' : 'Pause';
     $('pauseBtn').disabled = !game.running;
     $('skipBtn').disabled = !game.running;
     $('timeVal').textContent = TIME_LABELS[settings.time];
     $('weatherVal').textContent = WEATHER_LABELS[settings.weather] + (settings.weather === 'auto' ? ` (${WEATHER[activeWeather()].label})` : '');
     $('chimeVal').textContent = settings.chime ? 'On' : 'Off';
+    $('focusVal').textContent = `${settings.focusMin} min`;
+    $('shortVal').textContent = `${settings.shortMin} min`;
+    $('longVal').textContent = `${settings.longMin} min`;
+    $('cycleVal').textContent = `${settings.cycle} session${settings.cycle === 1 ? '' : 's'}`;
+    $('ambVal').textContent = settings.ambience > 0 ? `${Math.round(settings.ambience * 100)}%` : 'Off';
   },
 };
 
@@ -220,7 +258,7 @@ function buildTaskList() {
   for (const [id, t] of Object.entries(TASKS)) {
     const li = document.createElement('button');
     li.className = 'task';
-    li.innerHTML = `<span class="task-name">${t.name}</span><span class="task-blurb">${t.blurb}</span><span class="task-dur">25 min focus · 5 min break</span>`;
+    li.innerHTML = `<span class="task-name">${t.name}</span><span class="task-blurb">${t.blurb}</span><span class="task-dur">${settings.focusMin} min focus · ${settings.shortMin} min break</span>`;
     li.onclick = () => { UI.close(); Actions.chooseTask(id); };
     ul.appendChild(li);
   }
@@ -228,7 +266,7 @@ function buildTaskList() {
 
 function wireUI() {
   buildTaskList();
-  $('btnTasks').onclick = () => UI.open('tasks');
+  $('btnTasks').onclick = () => { buildTaskList(); UI.open('tasks'); };
   $('btnSettings').onclick = () => UI.open('settings');
   document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => UI.close()));
   $('timePrev').onclick = () => { settings.time = cycle(TIME_ORDER, settings.time, -1); saveSettings(); UI.sync(); };
@@ -236,6 +274,23 @@ function wireUI() {
   $('weatherPrev').onclick = () => { settings.weather = cycle(WEATHER_ORDER, settings.weather, -1); saveSettings(); UI.sync(); };
   $('weatherNext').onclick = () => { settings.weather = cycle(WEATHER_ORDER, settings.weather, 1); saveSettings(); UI.sync(); };
   $('chimeToggle').onclick = () => { settings.chime = !settings.chime; saveSettings(); UI.sync(); if (settings.chime) chime(); };
+  const stepper = (id, key, steps) => {
+    const go = (dir) => {
+      const i = steps.indexOf(settings[key]), j = i < 0 ? steps.indexOf(steps.reduce((a, b) => (Math.abs(b - settings[key]) < Math.abs(a - settings[key]) ? b : a))) : i + dir;
+      settings[key] = steps[Math.max(0, Math.min(steps.length - 1, j))];
+      if (game.phase === 'ready') game.remain = DUR.focus;
+      saveSettings(); UI.sync();
+    };
+    $(id + 'Prev').onclick = () => go(-1);
+    $(id + 'Next').onclick = () => go(1);
+  };
+  stepper('focus', 'focusMin', TIMER_STEPS.focusMin);
+  stepper('short', 'shortMin', TIMER_STEPS.shortMin);
+  stepper('long', 'longMin', TIMER_STEPS.longMin);
+  stepper('cycle', 'cycle', TIMER_STEPS.cycle);
+  stepper('amb', 'ambience', VOL_STEPS);
+  // a browser tab only lets audio start after a click or key press
+  for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => Ambience.unlock());
   $('startBtn').onclick = Actions.start;
   $('pauseBtn').onclick = Actions.togglePause;
   $('skipBtn').onclick = Actions.skip;

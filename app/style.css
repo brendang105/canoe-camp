@@ -35,6 +35,9 @@ body:hover #titlebar { opacity: 1; }
 .panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(70vw, 560px); padding: 1.2em 1.4em;
   background: var(--panel); border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px #6b4a2a, 0 6px 0 rgba(0,0,0,.45);
   display: flex; flex-direction: column; gap: .8em; }
+.panel { max-height: 94vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #6b4a2a transparent; }
+.panel h3 { margin: .3em 0 -.3em; font-size: .75rem; letter-spacing: .25em; text-transform: uppercase; color: rgba(232,176,74,.75); }
+#settingsPanel { gap: .55em; }
 .panel h2 { margin: 0; font-size: 1.1rem; letter-spacing: .2em; text-transform: uppercase; color: #e8b04a; }
 #taskList { display: flex; flex-direction: column; gap: .5em; }
 .task { text-align: left; display: grid; gap: .2em; font: inherit; color: var(--cream); cursor: pointer; padding: .7em .9em;

@@ -714,18 +714,18 @@ function foregroundPlants(ctx, L, rnd, x0, x1, opt = {}) {
 // (underside of the back slope) running down to its staked back edge (K). Points are [x, y].
 const TARP = { R0: [127, 102], R1: [189, 105], F0: [118, 123], F1: [196, 126], K0: [131, 142], K1: [182, 143], sag: 3 };
 const TARPC = { top: '#5b7a50', topD: '#3d5838', hem: '#2a3d27', inT: '#162217', inB: '#2a3a28', seam: '#33492f', shine: '#8aa47e', rope: '#d8cfb4', stake: '#6e4a30' };
-function tarpFront(x) {
-  const { F0, F1, sag } = TARP, u = clamp01((x - F0[0]) / (F1[0] - F0[0]));
+function tarpFront(x, T = TARP) {
+  const { F0, F1, sag } = T, u = clamp01((x - F0[0]) / (F1[0] - F0[0]));
   return F0[1] + (F1[1] - F0[1]) * u + sag * Math.sin(Math.PI * u);
 }
-function drawTarp(ctx, S) {
+function drawTarp(ctx, S, T = TARP) {
   const C = {}; for (const k in TARPC) C[k] = S(TARPC[k]);
-  const { R0, R1, F0, F1, K0, K1 } = TARP;
+  const { R0, R1, F0, F1, K0, K1 } = T;
   const lerp = (p, q, u) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
-  const hem = (u) => { const p = lerp(F0, F1, u); return [p[0], tarpFront(p[0])]; };
+  const hem = (u) => { const p = lerp(F0, F1, u); return [p[0], tarpFront(p[0], T)]; };
   const r = rng(9);
   // interior: from the hem down to the back edge, darkest just under the roof
-  ellipseFill(ctx, (K0[0] + K1[0]) / 2, K0[1] + 5, 32, 6, 'rgba(10,14,10,0.3)', r, 2);   // dry ground under it
+  ellipseFill(ctx, (K0[0] + K1[0]) / 2, K0[1] + 5, (K1[0] - K0[0]) * 0.6, 6, 'rgba(10,14,10,0.3)', r, 2);   // dry ground under it
   for (let v = 0; v <= 1; v += 0.015) for (let u = 0; u <= 1; u += 0.006) {
     const h = hem(u), k = lerp(K0, K1, u), x = h[0] + (k[0] - h[0]) * v, y = h[1] + (k[1] - h[1]) * v;
     ctx.fillStyle = mixHex(C.inT, C.inB, v); ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
@@ -748,9 +748,9 @@ function drawTarp(ctx, S) {
   for (const k of [K0, K1]) rect(ctx, k[0], k[1], 1, 2, C.stake);
 }
 // Backpacking canister stove with a small pot. base = ground y under the canister.
-function drawStove(ctx, S, x, base, on, t) {
+function drawStove(ctx, S, x, base, on, t, pot = true) {
   const can = S('#3f5f7e'), canL = S('#7d9cbc'), band = S('#d8d2c0'), steel = S('#5c6168');
-  const pot = S('#9aa0a8'), potL = S('#c8ccd2'), potD = S('#5c6168');
+  const potC = S('#9aa0a8'), potL = S('#c8ccd2'), potD = S('#5c6168');
   rect(ctx, x + 1, base - 4, 5, 4, can); px(ctx, x + 2, base - 4, canL); rect(ctx, x + 1, base - 2, 5, 1, band);
   rect(ctx, x + 3, base - 6, 1, 2, steel);                                  // valve / burner neck
   line(ctx, x, base - 6, x + 6, base - 6, steel);                           // pot supports
@@ -758,7 +758,8 @@ function drawStove(ctx, S, x, base, on, t) {
     const f = Math.floor(t * 14) % 3;
     for (let i = 1; i < 6; i++) if ((i + f) % 3) px(ctx, x + i, base - 7, (i + f) % 2 ? '#6ab8ff' : '#c4e4ff');
   }
-  rect(ctx, x - 1, base - 13, 9, 6, pot); rect(ctx, x - 1, base - 13, 9, 1, potL);
+  if (!pot) return;
+  rect(ctx, x - 1, base - 13, 9, 6, potC); rect(ctx, x - 1, base - 13, 9, 1, potL);
   rect(ctx, x + 6, base - 12, 1, 5, potD); rect(ctx, x - 1, base - 8, 9, 1, potD);
   rect(ctx, x + 2, base - 14, 3, 1, potD);                                  // lid knob
   line(ctx, x + 8, base - 12, x + 11, base - 13, potD);                     // handle
@@ -815,3 +816,4 @@ function drawLoon(ctx, S, x, y, dir, rows = 5) {
   ctx.fillStyle = 'rgba(10,14,18,0.28)';                               // reflection
   ctx.fillRect(x + 1, y + 5, 9, 1); ctx.fillRect(x + (dir > 0 ? 8 : 1), y + 6, 3, 1);
 }
+

@@ -26,6 +26,7 @@ function createWindow() {
       nodeIntegration: false,
       // keep the timer precise while minimized; the renderer skips drawing when hidden
       backgroundThrottling: false,
+      autoplayPolicy: 'no-user-gesture-required', // ambience can start without a click
     },
   });
   win.setAspectRatio(16 / 9);

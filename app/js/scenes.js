@@ -324,10 +324,10 @@ function wetSmoke(ctx, L, cx, base, t) {
   }
 }
 // Water running off the tarp's front hem.
-function tarpDrips(ctx, L, t) {
-  const c = rgba(L.S('#cfdbe8'), 0.75);
-  for (let k = 0; k < 7; k++) {
-    const x = TARP.F0[0] + 5 + k * 11 + (k % 2) * 2, y0 = tarpFront(x) + 2, y1 = 166 - (k % 3);
+function tarpDrips(ctx, L, t, T = TARP) {
+  const c = rgba(L.S('#cfdbe8'), 0.75), n = Math.floor((T.F1[0] - T.F0[0] - 8) / 11);
+  for (let k = 0; k < n; k++) {
+    const x = T.F0[0] + 5 + k * 11 + (k % 2) * 2, y0 = tarpFront(x, T) + 2, y1 = (T.dripY || 166) - (k % 3);
     const ph = (t * (0.9 + (k % 3) * 0.15) + k * 0.37) % 1;
     ctx.fillStyle = c;
     if (ph < 0.25) ctx.fillRect(x, Math.round(y0), 1, 1 + Math.round(ph * 4));     // drop swelling on the hem
@@ -1113,5 +1113,580 @@ const CanoeScene = {
     if (cl) bobber(ctx, L, cl);
     ctx.drawImage(layers.front.c, 0, 0);
     finishScene(ctx, layers, L, t, this.water);
+  },
+};
+
+// ---------- COOKING (overhead: looking straight down into the pan; break = eating) ----------
+// About 0.6 cm a pixel, so the frame is ~2 m of ground: the fire ring fills the middle and the
+// cook is a knee and two forearms reaching in from the bottom edge. In rain the fire is out and
+// the cooking moves under the tarp onto a stove on a flat rock; the cold ring sits off to the right.
+const CK = {
+  clear: { pan: [168, 88], ring: [176, 92], grate: [124, 54, 228, 128], perc: [214, 66] },
+  wet: { pan: [118, 86], ring: [322, 92], rock: [120, 90, 54, 44], perc: [162, 56], can: [160, 122], drip: 214 },
+};
+const PAN_R = 30, HANDLE_DIR = [-0.62, 0.78];
+const ckDripX = (y) => CK.wet.drip + 3 * Math.sin(y * 0.05);   // tarp hem's drip line; dry to the left
+
+function thick(ctx, x0, y0, x1, y1, col, th) { const o = Math.floor(th / 2); line(ctx, x0 - o, y0 - o, x1 - o, y1 - o, col, th); }
+
+// Where the hands go for a given pan.
+function ckRig(pan) {
+  const [dx, dy] = HANDLE_DIR;
+  const grip = [pan[0] + dx * (PAN_R + 24), pan[1] + dy * (PAN_R + 24)];
+  const B = [pan[0] - 13, pan[1] + 13];                      // spatula resting at the near edge of the food
+  const lHand = [B[0] - 46, B[1] + 14];
+  const rRoot = [grip[0] + 14, 192], lRoot = [lHand[0] - 38, 192];
+  return { grip, B, lHand, rRoot, lRoot, knee: [(lRoot[0] + rRoot[0]) / 2 + 4, 160] };
+}
+
+// ---- ground ----
+function ckNoise(x, y) {
+  return Math.sin(x * 0.021 + 1.3) * Math.sin(y * 0.033 + 0.4) + 0.5 * Math.sin(x * 0.057 - y * 0.041 + 2.2) + 0.25 * Math.sin(x * 0.13 + y * 0.11);
+}
+function ckGround(ctx, L, r, ring, wet) {
+  const S = L.S, img = ctx.createImageData(W, H), D = img.data;
+  const g = [P.graniteD, P.granite, P.graniteL, '#9a8486'].map((h) => hex2rgb(S(h)));
+  const d = ['#3a2c26', '#5a4434', '#6e5440', '#4a3a30'].map((h) => hex2rgb(S(h)));
+  const ash = hex2rgb(S('#4a4440'));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const n = ckNoise(x, y), j = r();
+    let c;
+    if (n > 0.12) c = mixRGB(d[1], j < 0.35 ? d[0] : j < 0.7 ? d[2] : d[3], 0.25 + j * 0.5);   // needle duff
+    else {
+      const t = clamp01(0.5 + 0.3 * Math.sin(x * 0.09 + y * 0.07) + (j - 0.5) * 0.45);
+      c = t < 0.5 ? mixRGB(g[0], g[1], t * 2) : mixRGB(g[1], g[2], (t - 0.5) * 1.3);
+      if (j > 0.985) c = g[3];                                                                   // feldspar flecks
+    }
+    const e = ((x - ring[0]) / 100) ** 2 + ((y - ring[1]) / 88) ** 2;                            // trampled, sooty ground round the ring
+    if (e < 1) c = mixRGB(c, j < 0.5 ? d[0] : ash, (1 - e) * 0.55);
+    const i = (y * W + x) * 4; D[i] = c[0]; D[i + 1] = c[1]; D[i + 2] = c[2]; D[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const granite = (x, y) => ckNoise(x, y) <= 0.12;
+  // cracks in the bedrock, with moss along them
+  for (let k = 0; k < 7; k++) {
+    let x = r() * W, y = r() * H, a = r() * 6.28;
+    for (let i = 0; i < 60 + r() * 60; i++) {
+      a += (r() - 0.5) * 0.6; x += Math.cos(a); y += Math.sin(a);
+      if (!granite(x, y)) continue;
+      px(ctx, x, y, S('#3e3844'));
+      if (r() < 0.18) ellipseFill(ctx, x + 1, y + 1, 1.5 + r() * 2, 1 + r() * 1.5, S(r() < 0.5 ? P.moss : '#6a9446'), r, 1);
+    }
+  }
+  // lichen rosettes on the rock
+  for (let i = 0; i < 70; i++) {
+    const x = r() * W, y = r() * H; if (!granite(x, y)) continue;
+    const s = 2 + r() * 5, col = r() < 0.6 ? P.lichen : r() < 0.5 ? P.lichenD : '#c8b070';
+    ellipseFill(ctx, x, y, s, s * 0.8, S(col), r, 1.6);
+    for (let k = 0; k < s * 2; k++) px(ctx, x + (r() - 0.5) * s * 1.6, y + (r() - 0.5) * s * 1.3, S(mixHex(col, '#ffffff', 0.25)));
+  }
+  // pine needles (5-8 cm long), twigs, cones
+  const nc = ['#8a5530', '#a0703c', '#6e4426', '#b88a50', '#7a4a2a'];
+  for (let i = 0; i < 900; i++) {
+    const x = r() * W, y = r() * H; if (granite(x, y) && r() < 0.75) continue;
+    const a = r() * 6.28, l = 6 + r() * 7;
+    line(ctx, x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, S(nc[Math.floor(r() * nc.length)]));
+    if (r() < 0.4) line(ctx, x, y, x + Math.cos(a + 0.12) * l, y + Math.sin(a + 0.12) * l, S(nc[Math.floor(r() * nc.length)]));  // needles come in pairs
+  }
+  for (let i = 0; i < 8; i++) {
+    const x = r() * W, y = r() * H, a = r() * 6.28, l = 14 + r() * 18;
+    line(ctx, x + 1, y + 1, x + Math.cos(a) * l + 1, y + Math.sin(a) * l + 1, 'rgba(0,0,0,0.25)', 2);
+    line(ctx, x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, S(r() < 0.5 ? '#6a5040' : '#8a7a6a'), 2);
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = r() * W, y = r() * H;
+    ellipseFill(ctx, x + 2, y + 2, 4, 6, 'rgba(0,0,0,0.25)');
+    ellipseFill(ctx, x, y, 4, 6, S('#6a4224'));
+    for (let k = -4; k <= 4; k += 2) { px(ctx, x - 2, y + k, S('#9a6a3a')); px(ctx, x + 1, y + k + 1, S('#9a6a3a')); }
+  }
+  // low blueberry and moss at the edges
+  for (const [cx, cy, n] of [[8, 176, 26], [312, 6, 18], [300, 178, 20], [-4, 30, 14]]) {
+    for (let i = 0; i < n; i++) {
+      const x = cx + (r() - 0.5) * 50, y = cy + (r() - 0.5) * 34;
+      ellipseFill(ctx, x + 2, y + 2, 3, 2.2, 'rgba(0,0,0,0.3)');
+      ellipseFill(ctx, x, y, 3, 2.2, S(r() < 0.4 ? P.leafD : P.leaf));
+      px(ctx, x - 1, y - 1, S(P.leafL));
+      if (r() < 0.15) { px(ctx, x + 2, y + 1, S('#3a4a8a')); px(ctx, x + 3, y + 1, S('#5a6aaa')); }   // a few berries
+    }
+  }
+}
+
+// ---- fire ring ----
+function ckStone(ctx, S, r, x, y, w, h, toward, wet) {
+  const base = r() < 0.3 ? '#8a7476' : r() < 0.5 ? P.stoneL : P.stone;
+  ellipseFill(ctx, x + 3, y + 3, w / 2, h / 2, 'rgba(0,0,0,0.32)', r, 1);
+  ellipseFill(ctx, x, y, w / 2, h / 2, S(P.stoneD), r, 1.4);
+  ellipseFill(ctx, x - 0.8, y - 0.8, w / 2 - 1.5, h / 2 - 1.5, S(base), r, 1.2);
+  ellipseFill(ctx, x - w * 0.16, y - h * 0.18, w * 0.22, h * 0.18, S(mixHex(base, '#ffffff', 0.22)), r, 0.8);
+  if (toward) for (let k = 0; k < 3; k++) ellipseFill(ctx, x + toward[0] * w * (0.3 - k * 0.04) + toward[1] * (k - 1) * 4, y + toward[1] * h * (0.3 - k * 0.04) - toward[0] * (k - 1) * 4, w * 0.13, h * 0.1, 'rgba(24,20,20,0.35)', r, 0.6);
+  for (let k = 0; k < 8; k++) px(ctx, x + (r() - 0.5) * w * 0.7, y + (r() - 0.5) * h * 0.6, S(r() < 0.5 ? P.stoneD : P.stoneL));
+  if (r() < 0.45) ellipseFill(ctx, x + (r() - 0.6) * w * 0.4, y + (r() - 0.6) * h * 0.4, 1.5 + r() * 2, 1.2 + r(), S(P.lichen), r, 1);
+  if (wet) { px(ctx, x - w * 0.2, y - h * 0.25, '#e8eef4'); px(ctx, x - w * 0.2 + 1, y - h * 0.25, 'rgba(232,238,244,0.6)'); }
+}
+// A split log seen from above, burnt along `burn` of its length from the (x0, y0) end.
+function ckLog(ctx, S, r, x0, y0, x1, y1, w, burn, glow) {
+  const len = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / len, uy = (y1 - y0) / len, vx = -uy, vy = ux;
+  for (let s = 0; s <= len; s++) for (let o = -w / 2; o <= w / 2; o++) {
+    const x = x0 + ux * s + vx * o, y = y0 + uy * s + vy * o, f = s / len, edge = Math.abs(o) > w / 2 - 1.2;
+    let c;
+    if (f < burn) {                                          // charred: black alligator checks
+      const chk = (Math.floor(s / 3) + Math.floor((o + 9) / 3)) % 2 === 0;
+      c = chk ? '#1c1716' : '#2a2422';
+      if ((s % 3 === 0 || (o + 9) % 3 === 0) && f < burn * 0.8) c = glow ? '#a83a1a' : '#4a4442';
+      if (f > burn - 0.06) c = '#3a3030';
+    } else {
+      c = edge ? P.trunkD : (Math.floor(s / 2) + Math.round(o)) % 4 === 0 ? P.trunkL : P.trunk;       // bark
+      if (o < -w / 2 + 2.5 && !edge) c = (s % 5 < 3) ? '#c49a64' : '#b08450';                          // split face
+    }
+    px(ctx, x, y, S(c));
+  }
+  // cut end with rings
+  const ex = x1, ey = y1;
+  ellipseFill(ctx, ex, ey, w / 2 - 0.5, w / 2 - 0.5, S('#c49a64'));
+  ellipseFill(ctx, ex, ey, w / 4, w / 4, S('#a87c48'));
+  px(ctx, ex, ey, S('#8a6038'));
+}
+function ckRing(ctx, L, r, cx, cy, wet, pan) {
+  const S = L.S, rx = 74, ry = 64;
+  ellipseFill(ctx, cx, cy, rx - 8, ry - 7, S(wet ? '#3a3634' : '#4a4440'), r, 3);
+  for (let i = 0; i < 1400; i++) {
+    const a = r() * 6.283, q = Math.sqrt(r()), x = cx + Math.cos(a) * (rx - 10) * q, y = cy + Math.sin(a) * (ry - 9) * q;
+    px(ctx, x, y, S(wet ? (r() < 0.5 ? '#2e2a2a' : '#4a4644') : r() < 0.4 ? P.ash : r() < 0.6 ? '#9a948c' : '#5e5852'));
+  }
+  for (let i = 0; i < 70; i++) {                              // charcoal chunks
+    const a = r() * 6.283, q = Math.sqrt(r()), x = cx + Math.cos(a) * (rx - 16) * q, y = cy + Math.sin(a) * (ry - 14) * q;
+    ellipseFill(ctx, x, y, 1.5 + r() * 2, 1.2 + r() * 1.5, S('#1a1616'), r, 0.8); px(ctx, x - 1, y - 1, S('#5a5250'));
+  }
+  // three logs pushed in star-fashion, burnt at the inner ends
+  for (const a of [3.5, 5.6, 1.35]) {
+    const ox = cx + Math.cos(a) * (rx - 10), oy = cy + Math.sin(a) * (ry - 10);
+    ckLog(ctx, S, r, cx + Math.cos(a) * 9, cy + Math.sin(a) * 8, ox, oy, 13, 0.62, !wet);
+  }
+  if (wet) {                                                  // rain pooling in the ash
+    ellipseFill(ctx, cx - 18, cy + 14, 12, 6, S('#4a5a6a'), r, 2);
+    ellipseFill(ctx, cx - 20, cy + 12, 5, 2, S('#8aa0b4'), r, 1);
+  }
+  const stones = [];
+  for (let i = 0; i < 17; i++) {
+    const a = (i / 17) * Math.PI * 2 + (r() - 0.5) * 0.12;
+    stones.push({ x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry, w: 24 + r() * 12, h: 20 + r() * 10, t: [-Math.cos(a), -Math.sin(a)] });
+  }
+  stones.sort((p, q) => p.y - q.y);
+  for (const s of stones) ckStone(ctx, S, r, s.x, s.y, s.w, s.h, s.t, wet);
+  // coals and flame spots for the live fire (not under the pan)
+  const coals = [], flames = [];
+  if (!wet) {
+    for (let i = 0; i < 420; i++) {
+      const a = r() * 6.283, q = Math.sqrt(r()), x = Math.round(cx + Math.cos(a) * (rx - 16) * q), y = Math.round(cy + Math.sin(a) * (ry - 14) * q);
+      if (Math.hypot(x - pan[0], y - pan[1]) < PAN_R + 1) continue;
+      coals.push({ x, y, p: r() * 6.28, s: 0.6 + r() * 1.6 });
+    }
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * 6.283 + r() * 0.3, d = PAN_R + 2 + r() * 4;
+      flames.push({ x: pan[0] + Math.cos(a) * d, y: pan[1] + Math.sin(a) * d, s: 3 + r() * 3.5, p: r() * 6.28, a });
+    }
+    for (const a of [3.5, 5.6, 1.35]) for (let k = 0; k < 3; k++) {
+      const q = 0.42 + k * 0.1;
+      flames.push({ x: cx + Math.cos(a) * (rx - 10) * q, y: cy + Math.sin(a) * (ry - 10) * q, s: 3 + r() * 2.5, p: r() * 6.28, a });
+    }
+  }
+  return { coals, flames };
+}
+function ckGrate(ctx, L, x0, y0, x1, y1) {
+  const S = L.S, i = S(P.iron), il = S(P.ironL), rust = S('#6a3a22');
+  for (let x = x0 + 4; x < x1 - 2; x += 5) { rect(ctx, x + 1, y0 + 1, 2, y1 - y0, 'rgba(0,0,0,0.25)'); rect(ctx, x, y0, 2, y1 - y0, i); rect(ctx, x, y0, 1, y1 - y0, il); }
+  for (const y of [y0, y1 - 2]) { rect(ctx, x0, y, x1 - x0, 3, i); rect(ctx, x0, y, x1 - x0, 1, il); }
+  for (const x of [x0, x1 - 3]) { rect(ctx, x, y0, 3, y1 - y0, i); rect(ctx, x, y0, 1, y1 - y0, il); }
+  const r = rng(77);
+  for (let k = 0; k < 40; k++) px(ctx, x0 + r() * (x1 - x0), r() < 0.5 ? y0 + r() * 3 : y1 - r() * 3, rust);
+}
+
+// ---- cookware ----
+function ckPan(ctx, L, cx, cy) {
+  const S = L.S, R = PAN_R, [dx, dy] = HANDLE_DIR, nx = dy, ny = -dx;   // n: perpendicular, toward the top-left
+  ellipseFill(ctx, cx + 3, cy + 3, R + 1, R + 1, 'rgba(0,0,0,0.32)');
+  const h0 = [cx + dx * (R - 2), cy + dy * (R - 2)], h1 = [cx + dx * (R + 30), cy + dy * (R + 30)];
+  thick(ctx, h0[0] + 3, h0[1] + 3, h1[0] + 3, h1[1] + 3, 'rgba(0,0,0,0.3)', 6);
+  thick(ctx, h0[0], h0[1], h1[0], h1[1], S('#14110e'), 6);
+  thick(ctx, h0[0], h0[1], h1[0], h1[1], S('#2c2620'), 4);
+  line(ctx, h0[0] - nx * 1.5, h0[1] - ny * 1.5, h1[0] - nx * 1.5, h1[1] - ny * 1.5, S('#4e463e'));
+  rect(ctx, h1[0] - dx * 4 - 1, h1[1] - dy * 4 - 1, 2, 2, S('#0a0806'));                       // hanging hole
+  ellipseFill(ctx, cx - dx * (R + 2), cy - dy * (R + 2), 5, 4, S('#14110e'));                   // helper lug
+  ellipseFill(ctx, cx - dx * (R + 2) - 1, cy - dy * (R + 2) - 1, 2.5, 2, S('#3a332c'));
+  for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+    const d = Math.hypot(x, y); if (d > R + 0.4) continue;
+    const lit = (-x - y) / (Math.SQRT2 * Math.max(d, 1));
+    let c;
+    if (d > R - 1.6) c = lit > 0.35 ? '#625850' : lit > -0.3 ? '#3e362e' : '#1c1814';             // rim
+    else if (d > R - 4) c = lit < -0.2 ? '#3a332c' : lit < 0.3 ? '#26211c' : '#100d0a';           // inner wall (far wall catches the light)
+    else c = ((x * 7 + y * 13) & 15) === 0 ? '#2e2822' : d < R - 9 && ((x * 3 + y * 5) & 31) === 0 ? '#3a3228' : '#211c18';
+    px(ctx, cx + x, cy + y, S(c));
+  }
+}
+function ckPercolator(ctx, L, x, y) {
+  const S = L.S, R = 11;
+  ellipseFill(ctx, x + 3, y + 3, R, R, 'rgba(0,0,0,0.3)');
+  // handle on the left, spout on the right
+  for (let a = -1.1; a <= 1.1; a += 0.1) px(ctx, x - R - 3 - Math.cos(a) * 3, y + Math.sin(a) * 7, S('#1a2230'));
+  rect(ctx, x + R - 1, y - 3, 5, 4, S('#26466a')); rect(ctx, x + R + 2, y - 3, 2, 2, S('#6a92c0'));
+  for (let yy = -R; yy <= R; yy++) for (let xx = -R; xx <= R; xx++) {
+    const d = Math.hypot(xx, yy); if (d > R + 0.4) continue;
+    const lit = (-xx - yy) / (Math.SQRT2 * Math.max(d, 1));
+    let c = d > R - 1.5 ? (lit > 0.2 ? '#8ab0d8' : '#2a4a70') : d < 6.5 ? (d > 5.5 ? '#26466a' : '#355e8c') : lit > 0.4 ? '#5a84b4' : '#3e6a9a';
+    if (((xx * 11 + yy * 7 + 40) % 23) === 0 && d < R - 2) c = '#e8eef4';                         // enamel speckle
+    px(ctx, x + xx, y + yy, S(c));
+  }
+  ellipseFill(ctx, x, y, 2.5, 2.5, S('#c8d4d8')); px(ctx, x - 1, y - 1, '#ffffff');               // glass knob
+}
+const FLESH = { walleye: '#eadfd6', smallmouth: '#e8dacc', pike: '#ece6da', laketrout: '#eea888' };   // raw fillet colours
+// A fillet seen from above, drawn pixel by pixel. side: true = skin up. squash: 0..1 width (mid-flip).
+function ckFillet(ctx, S, fish, cx, cy, ang, len, wid, skinUp, done, squash, lift, seed) {
+  const f = FISH[fish];
+  const flesh = hex2rgb(S(FLESH[fish] || f.w)), white = hex2rgb(S('#f4eee0')), crust = hex2rgb(S('#c8893a')), crustD = hex2rgb(S('#7a4a1e'));
+  const skin = hex2rgb(S(f.b)), skinD = hex2rgb(S(f.d)), spot = hex2rgb(S(fish === 'pike' ? '#d8d890' : '#dcdfd2')), sear = [34, 24, 16];
+  const ca = Math.cos(ang), sa = Math.sin(ang), hl = len / 2, ext = Math.ceil(hl + 2);
+  const sq = Math.max(0.12, squash);
+  if (lift > 0) ellipseFill(ctx, cx + 2 + lift, cy + 2 + lift, hl * 0.9, wid * sq * 0.5, 'rgba(0,0,0,0.3)');
+  for (let y = -ext; y <= ext; y++) for (let x = -ext; x <= ext; x++) {
+    const u = x * ca + y * sa, v = (-x * sa + y * ca) / sq, t = (u + hl) / len;
+    if (t < 0 || t > 1) continue;
+    const hw = (wid / 2) * (t < 0.14 ? Math.sqrt(t / 0.14) : 1 - 0.62 * Math.pow((t - 0.14) / 0.86, 1.5));
+    if (Math.abs(v) > hw) continue;
+    const edge = hw - Math.abs(v) < 1.3 || t < 0.04 || t > 0.96;
+    let c;
+    if (!skinUp) {
+      c = mixRGB(flesh, white, done * 0.6);
+      const k = edge ? Math.min(1, done * 1.2) : done * (0.55 + 0.3 * Math.sin(u * 0.45 + seed) * Math.sin(v * 0.9 + seed));
+      c = mixRGB(c, edge ? crustD : crust, clamp01(k));
+      if (!edge && Math.abs(((u + seed * 3) % 7 + 7) % 7) < 0.6 && Math.abs(v) < hw * 0.7) c = mixRGB(c, crustD, 0.1);   // flake lines
+      if (v < -hw * 0.45) c = mixRGB(c, [255, 250, 235], 0.1);
+      if (((x * 13 + y * 7 + seed * 5) & 31) === 3) c = [40, 30, 24];                               // cracked pepper
+      if (((x * 5 + y * 11 + seed) & 63) === 9) c = hex2rgb(S('#5a8a3a'));                           // wild chives
+    } else {
+      c = skin;
+      const back = v < hw * 0.25;
+      if (fish === 'walleye') { if (back && Math.sin(u * 0.55 + seed) > 0.5) c = skinD; if (Math.sin(u * 2.1) * Math.sin(v * 1.7) > 0.6) c = mixRGB(c, skinD, 0.5); }
+      else if (fish === 'smallmouth') { if (Math.sin(u * 0.75 + seed) > 0.55) c = skinD; }
+      else if (fish === 'pike') { c = skinD; if (Math.sin(u * 1.25 + seed) * Math.sin(v * 1.6 + u * 0.35) > 0.5) c = spot; }
+      else { if (Math.sin(u * 1.7 + seed) * Math.sin(v * 2.1 + u) > 0.45) c = spot; }
+      if (!back) c = mixRGB(c, flesh, 0.35);                                                         // paler belly
+      c = mixRGB(c, sear, (edge ? 0.55 : 0.2) * done);
+      if (v < -hw * 0.3 && ((x + y + seed) & 7) === 0) c = mixRGB(c, [255, 255, 255], 0.35);          // crisp, oily shine
+    }
+    px(ctx, cx + x - lift, cy + y - lift, rgb2hex(c));
+  }
+}
+function ckPotatoes(ctx, S, cx, cy, done, stir, amount = 1, rad = 16) {
+  const r = rng(911 + stir * 7);
+  const pale = hex2rgb(S('#e8d490')), gold = hex2rgb(S('#c8892e')), brown = hex2rgb(S('#7a4a1c'));
+  const onion = hex2rgb(S('#efe6d0')), onionG = hex2rgb(S('#c8944a'));
+  for (let i = 0; i < 18 * amount; i++) {                    // onion slivers
+    const a = r() * 6.283, q = Math.sqrt(r()) * (rad - 2), ox = cx + Math.cos(a) * q, oy = cy + Math.sin(a) * q, b = r() * 6.28;
+    const c = rgb2hex(mixRGB(onion, onionG, clamp01(done * (0.6 + r() * 0.6))));
+    for (let k = 0; k < 4; k++) px(ctx, ox + Math.cos(b + k * 0.5) * 3, oy + Math.sin(b + k * 0.5) * 3, c);
+  }
+  for (let i = 0; i < 62 * amount; i++) {                    // cubes: lit top, browned sides
+    const a = r() * 6.283, q = Math.sqrt(r()) * (rad - 1.5), x = Math.round(cx + Math.cos(a) * q - 1), y = Math.round(cy + Math.sin(a) * q - 1);
+    const k = clamp01(done * (0.5 + r() * 0.7)), top = mixRGB(pale, gold, k), side = mixRGB(top, brown, 0.4 + 0.3 * k);
+    rect(ctx, x, y, 3, 3, rgb2hex(top));
+    rect(ctx, x + 2, y, 1, 3, rgb2hex(side)); rect(ctx, x, y + 2, 3, 1, rgb2hex(side));
+    px(ctx, x, y, rgb2hex(mixRGB(top, [255, 250, 230], 0.35)));
+  }
+  for (let i = 0; i < 14 * amount; i++) px(ctx, cx + (r() - 0.5) * rad * 1.6, cy + (r() - 0.5) * rad * 1.6, r() < 0.5 ? '#2a221c' : S('#5a8a3a'));
+}
+function ckSizzle(ctx, cx, cy, t, n) {
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.39996 + Math.floor(t * 6 + i) * 0.7, d = 5 + ((i * 37) % 20);
+    if (Math.sin(t * 19 + i * 3.7) > 0.55) px(ctx, cx + Math.cos(a) * d, cy + Math.sin(a) * d, i % 3 ? 'rgba(255,244,210,0.9)' : 'rgba(255,255,255,0.95)');
+  }
+}
+// Steam or smoke seen from above: puffs that grow, drift with the breeze and fade.
+function ckPuffs(ctx, L, x, y, t, n, col, a0, drift, rate = 0.35) {
+  const c = hex2rgb(L.S(col));
+  for (let i = 0; i < n; i++) {
+    const ph = (t * rate + i / n) % 1, s = 1 + ph * 5;
+    ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${((1 - ph) * a0).toFixed(3)})`;
+    const px0 = x + Math.sin(i * 2.3 + t * 0.7) * (2 + ph * 5) + ph * drift[0], py0 = y + Math.cos(i * 1.7 + t * 0.5) * (2 + ph * 4) + ph * drift[1];
+    ellipseFill(ctx, px0, py0, s, s * 0.85, ctx.fillStyle);
+  }
+}
+function ckMug(ctx, S, x, y, steam, t, L) {
+  ellipseFill(ctx, x + 2, y + 2, 7, 7, 'rgba(0,0,0,0.3)');
+  rect(ctx, x + 6, y - 2, 4, 4, S('#26466a')); rect(ctx, x + 7, y - 1, 2, 2, S('#5a4434'));
+  ellipseFill(ctx, x, y, 7, 7, S('#e8eef4')); ellipseFill(ctx, x, y, 6, 6, S('#3e6a9a'));
+  ellipseFill(ctx, x, y, 4.5, 4.5, S('#2e1c10')); px(ctx, x - 2, y - 2, S('#8a6040'));
+  if (steam) ckPuffs(ctx, L, x, y - 2, t, 4, '#e8ecf0', 0.22, [6, -10], 0.3);
+}
+function ckPlate(ctx, S, x, y) {
+  ellipseFill(ctx, x + 3, y + 3, 19, 19, 'rgba(0,0,0,0.3)');
+  ellipseFill(ctx, x, y, 19, 19, S('#1a2a40'));
+  ellipseFill(ctx, x, y, 18, 18, S('#3e6a9a'));
+  ellipseFill(ctx, x + 0.5, y + 0.5, 13, 13, S('#355e8c'));
+  for (let i = 0; i < 26; i++) { const a = i * 2.39996, d = 3 + ((i * 7) % 15); px(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, S('#e8eef4')); }
+  for (let a = 3.4; a < 4.6; a += 0.12) px(ctx, x + Math.cos(a) * 17, y + Math.sin(a) * 17, S('#8ab0d8'));
+}
+function ckPack(ctx, S, r, x0, y0, x1, y1) {
+  rect(ctx, x0 + 4, y0 + 4, x1 - x0, y1 - y0, 'rgba(0,0,0,0.3)');
+  rect(ctx, x0, y0, x1 - x0, y1 - y0, S('#a39260'));
+  rect(ctx, x0, y0, x1 - x0 - 3, y1 - y0 - 3, S('#b8a678'));
+  for (let i = 0; i < 160; i++) px(ctx, x0 + r() * (x1 - x0 - 3), y0 + r() * (y1 - y0 - 3), S(r() < 0.5 ? '#a89668' : '#c4b488'));
+  for (let x = x0 + 2; x < x1 - 4; x += 3) px(ctx, x, y1 - 6, S('#7a6a44'));                      // stitching
+  for (const sx of [x0 + (x1 - x0) * 0.35, x0 + (x1 - x0) * 0.7]) {
+    rect(ctx, sx, y0, 6, y1 - y0 - 3, S('#5a3a22')); rect(ctx, sx, y0, 1, y1 - y0 - 3, S('#7a5232'));
+    rect(ctx, sx - 1, y1 - 14, 8, 6, S('#9aa0a8')); rect(ctx, sx + 1, y1 - 12, 4, 2, S('#5a3a22'));
+  }
+}
+function ckBoard(ctx, S, r, x, y, fish) {
+  rect(ctx, x + 3, y + 3, 52, 24, 'rgba(0,0,0,0.3)');
+  rect(ctx, x, y, 52, 24, S('#a07444')); rect(ctx, x + 1, y + 1, 50, 22, S('#c49a64'));
+  for (let i = 0; i < 6; i++) line(ctx, x + 2, y + 4 + i * 3.4, x + 50, y + 3 + i * 3.6, S('#b08450'));
+  rect(ctx, x + 8, y + 9, 20, 3, S('#c8ccd2')); rect(ctx, x + 8, y + 9, 20, 1, S('#eef0f2'));       // knife
+  rect(ctx, x + 28, y + 8, 12, 5, S('#2a2020')); px(ctx, x + 31, y + 10, S('#9aa0a8')); px(ctx, x + 36, y + 10, S('#9aa0a8'));
+  if (fish) { const f = FISH[fish]; for (let i = 0; i < 6; i++) ellipseFill(ctx, x + 10 + i * 5, y + 18 + (i % 2), 2.5, 1.5, S(i % 2 ? f.b : f.d)); }
+  else for (let i = 0; i < 7; i++) ellipseFill(ctx, x + 8 + i * 6, y + 18 + (i % 2), 2.5, 1.5, S(i % 2 ? '#d8b070' : '#b88850'));   // onion skins
+}
+function ckFirewood(ctx, S, r, logs) {
+  for (const [x0, y0, x1, y1, w] of logs) {
+    thick(ctx, x0 + 3, y0 + 3, x1 + 3, y1 + 3, 'rgba(0,0,0,0.3)', w);
+    ckLog(ctx, S, r, x0, y0, x1, y1, w, 0, false);
+  }
+}
+function ckHatchet(ctx, S, x, y) {
+  thick(ctx, x + 2, y + 2, x + 34, y + 12, 'rgba(0,0,0,0.3)', 3);
+  thick(ctx, x, y, x + 34, y + 10, S('#a07040'), 3); line(ctx, x, y - 1, x + 34, y + 9, S('#c8945a'));
+  rect(ctx, x + 30, y + 2, 7, 14, S('#5a6068')); rect(ctx, x + 30, y + 13, 7, 3, S('#c8ccd2')); rect(ctx, x + 30, y + 2, 1, 14, S('#8a9098'));
+}
+
+// ---- the cook's knee, forearms, hands ----
+function ckArm(ctx, S, root, hand, wet) {
+  const dx = hand[0] - root[0], dy = hand[1] - root[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, vx = -uy, vy = ux;
+  const w = 12;
+  const base = S(wet ? RAINCOAT.coat : P.jac), dark = S(wet ? RAINCOAT.coatD : P.jacS), light = S(wet ? RAINCOAT.coatL : '#c85a50');
+  const stripe = S(wet ? RAINCOAT.coatD : '#3a1a20'), cuff = S(wet ? '#24506a' : '#8a2a30');
+  for (let s = 0; s < len - 4; s += 0.7) for (let o = -w / 2; o <= w / 2; o += 0.7) {
+    const x = root[0] + ux * s + vx * o, y = root[1] + uy * s + vy * o;
+    let c = Math.abs(o) > w / 2 - 1 ? dark : base;
+    if (c === base) {
+      if (!wet) { const a = ((s | 0) % 7) < 2, b = (((o + 20) | 0) % 7) < 2; if (a && b) c = stripe; else if (a || b) c = dark; }
+      else if (o * Math.sign(vx + vy) < -2 && ((s | 0) % 9) < 5) c = light;                        // wet sheen
+      if (s > len - 11) c = (s | 0) % 3 === 0 ? dark : cuff;                                        // rolled cuff / storm cuff
+    }
+    px(ctx, x, y, c);
+  }
+  // hand: back of the hand, knuckles toward the work
+  const hx = hand[0], hy = hand[1];
+  ellipseFill(ctx, hx + 2, hy + 2, 5, 5, 'rgba(0,0,0,0.25)');
+  ellipseFill(ctx, hx, hy, 5, 4.5, S(P.skinS));
+  ellipseFill(ctx, hx - 0.5, hy - 0.5, 4, 3.5, S(P.skin));
+  for (let k = -2; k <= 2; k++) px(ctx, hx + ux * 3 + vx * k * 1.4, hy + uy * 3 + vy * k * 1.4, S(P.skinS));
+  ellipseFill(ctx, hx + vx * 4.5 - ux, hy + vy * 4.5 - uy, 2, 1.6, S(P.skin));                      // thumb
+}
+function ckSpatula(ctx, S, hand, blade) {
+  const dx = blade[0] - hand[0], dy = blade[1] - hand[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, vx = -uy, vy = ux;
+  const neck = [blade[0] - ux * 7, blade[1] - uy * 7];
+  thick(ctx, hand[0] + 2, hand[1] + 2, neck[0] + 2, neck[1] + 2, 'rgba(0,0,0,0.25)', 3);
+  thick(ctx, hand[0], hand[1], neck[0] - ux * 6, neck[1] - uy * 6, S('#5a3a22'), 3);
+  line(ctx, neck[0] - ux * 6, neck[1] - uy * 6, neck[0], neck[1], S('#9aa0a8'));
+  for (let s = 0; s <= 8; s++) for (let o = -3.5; o <= 3.5; o += 0.5) {
+    const x = neck[0] + ux * s + vx * o, y = neck[1] + uy * s + vy * o;
+    px(ctx, x, y, (s > 2 && s < 7 && Math.abs(o % 2) < 0.5) ? '#5a5e64' : o < -2 ? '#d8dce0' : '#b0b4ba');
+  }
+}
+function ckFork(ctx, S, hand, dir) {
+  const [ux, uy] = dir, x1 = hand[0] + ux * 12, y1 = hand[1] + uy * 12;
+  line(ctx, hand[0], hand[1], x1, y1, S('#c8ccd2'));
+  for (let k = -1; k <= 1; k++) px(ctx, x1 + ux + (-uy) * k, y1 + uy + ux * k, S('#e8ecf0'));
+}
+
+const CookScene = {
+  id: 'cook',
+  ct: 0,
+  build(L) {
+    const S = L.S, wet = !!L.wx.rain, lay = wet ? CK.wet : CK.clear, r = rng(4242);
+    const base = makeLayer(), grateL = makeLayer(), panL = makeLayer();
+    const b = base.x;
+    ckGround(b, L, r, lay.ring, wet);
+    const fire = ckRing(b, L, r, lay.ring[0], lay.ring[1], wet, lay.pan);
+    if (wet) {
+      // ground outside the tarp is soaked; puddles on the rock
+      const wetL = makeLayer();
+      wetL.x.fillStyle = 'rgba(16,24,34,0.26)';
+      for (let y = 0; y < H; y++) wetL.x.fillRect(Math.round(ckDripX(y)), y, W, 1);
+      b.drawImage(wetL.c, 0, 0);
+      for (const [x, y, rx, ry] of [[262, 160, 14, 6], [292, 22, 10, 5], [240, 40, 7, 3]]) {
+        ellipseFill(b, x, y, rx, ry, S('#4e5e70'), r, 2);
+        ellipseFill(b, x - rx * 0.3, y - ry * 0.3, rx * 0.4, 1, S('#9ab0c4'), r, 1);
+      }
+      b.fillStyle = 'rgba(30,50,34,0.12)';                                   // greenish light under the tarp
+      for (let y = 0; y < H; y++) b.fillRect(0, y, Math.round(ckDripX(y)), 1);
+      for (let y = 0; y < H; y++) { b.fillStyle = 'rgba(10,14,18,0.25)'; b.fillRect(Math.round(ckDripX(y)) - 1, y, 4, 1); }   // drip trench
+      line(b, 222, 0, 246, 26, S('#d8cfb4')); rect(b, 245, 25, 3, 3, S('#6e4a30'));          // guy line + stake
+      // flat rock under the stove, the stove's remote canister and fuel hose
+      const [rx0, ry0, rw, rh] = lay.rock;
+      const lobes = [[0, 0, 1, 1], [-14, 10, 0.7, 0.75], [16, -8, 0.68, 0.7], [10, 16, 0.6, 0.6]];       // an irregular slab
+      for (const [ox, oy, sx, sy] of lobes) ellipseFill(b, rx0 + ox + 4, ry0 + oy + 4, rw * sx, rh * sy, 'rgba(0,0,0,0.22)', r, 7);
+      for (const [ox, oy, sx, sy] of lobes) ellipseFill(b, rx0 + ox, ry0 + oy, rw * sx, rh * sy, S(P.graniteD), r, 7);
+      for (const [ox, oy, sx, sy] of lobes) ellipseFill(b, rx0 + ox - 1, ry0 + oy - 1, rw * sx - 2.5, rh * sy - 2.5, S(P.granite), r, 6);
+      for (let i = 0; i < 260; i++) { const a = r() * 6.28, q = Math.sqrt(r()); px(b, rx0 + Math.cos(a) * rw * 0.9 * q, ry0 + Math.sin(a) * rh * 0.9 * q, S(r() < 0.5 ? P.graniteD : P.graniteL)); }
+      ellipseFill(b, rx0 - rw * 0.3, ry0 - rh * 0.35, rw * 0.35, rh * 0.25, S(P.graniteL), r, 2);
+      for (let i = 0; i < 9; i++) ellipseFill(b, rx0 + (r() - 0.5) * rw * 1.5, ry0 + (r() - 0.5) * rh * 1.4, 2 + r() * 3, 1.5 + r() * 2, S(P.lichen), r, 1);
+      const [cx, cy] = lay.can;
+      for (let s = 0; s <= 1; s += 0.02) { const x = cx - 8 - s * 22, y = cy - 4 - s * 12 + Math.sin(s * 3.1) * 6; rect(b, x, y, 2, 2, S('#16161a')); }
+      ellipseFill(b, cx + 3, cy + 3, 9, 9, 'rgba(0,0,0,0.3)');
+      ellipseFill(b, cx, cy, 9, 9, S('#2a5aa8')); ellipseFill(b, cx - 1, cy - 1, 7, 7, S('#3a6ab8'));
+      for (let a = 0; a < 6.28; a += 0.5) px(b, cx + Math.cos(a) * 7.5, cy + Math.sin(a) * 7.5, S('#e8c84a'));
+      ellipseFill(b, cx, cy, 3, 3, S('#9aa0a8')); px(b, cx - 1, cy - 1, S('#d8dce0'));
+      ckPack(b, S, r, -14, -12, 60, 34);
+      ckBoard(b, S, r, 2, 46, null);
+      ckFirewood(b, S, r, [[146, 6, 206, 2, 11], [148, 18, 204, 16, 12], [150, 30, 196, 32, 10]]);
+    } else {
+      ckPack(b, S, r, -14, -12, 60, 34);
+      ckFirewood(b, S, r, [[272, 10, 266, 78, 13], [290, 4, 300, 86, 12], [276, 96, 284, 172, 13], [304, 100, 312, 178, 12]]);
+      ckHatchet(b, S, 262, 80);
+      ckGrate(grateL.x, L, ...lay.grate);
+    }
+    const rig = ckRig(lay.pan);
+    // cookware: pan and percolator (static sprites, the food is drawn live)
+    ckPan(panL.x, L, lay.pan[0], lay.pan[1]);
+    if (wet) for (const a of [0.4, 2.5, 4.6]) {
+      const x = lay.pan[0] + Math.cos(a) * (PAN_R + 2), y = lay.pan[1] + Math.sin(a) * (PAN_R + 2);
+      line(base.x, x, y, x + Math.cos(a) * 4, y + Math.sin(a) * 4, S('#8a9098'));                   // stove pot-support arms
+    }
+    ckPercolator(panL.x, L, lay.perc[0], lay.perc[1]);
+    const ov = buildOverlays(L);
+    const shelter = wet ? { x0: -60, x1: CK.wet.drip - 2, top: () => -20, y1: H + 20 } : null;
+    return { base, grate: grateL, pan: panL, fire, rig, lay, shelter, rays: null, vig: ov.vig };
+  },
+
+  draw(ctx, layers, L, t, game, dt = 0) {
+    const S = L.S, wet = !!L.wx.rain, eat = game.phase === 'short', lay = layers.lay, rig = layers.rig;
+    const busy = game.running && !game.paused;
+    if (busy && !eat) this.ct += dt;
+    const dur = DUR[game.phase] || DUR.focus;
+    const prog = game.phase === 'focus' || eat ? clamp01(1 - game.remain / dur) : 0;
+    const done = eat ? 1 : clamp01(prog * 1.3);
+    const food = eat ? game.catch : game.dish === undefined ? null : game.dish;
+    const [pcx, pcy] = lay.pan;
+    ctx.drawImage(layers.base.c, 0, 0);
+
+    // ---- live fire under the grate ----
+    const power = wet ? 0 : eat ? 0.55 : 1;
+    if (!wet) {
+      for (const c of layers.fire.coals) {
+        const g = 0.5 + 0.5 * Math.sin(t * c.s + c.p);
+        if (g < 0.25) continue;
+        px(ctx, c.x, c.y, g > 0.9 * (eat ? 1.05 : 1) ? '#ffd27a' : g > 0.65 ? '#ff8a2a' : '#b8381c');
+      }
+    } else {
+      wetEmbers(ctx, lay.ring[0] - 52, lay.ring[1] + 6, t);
+    }
+    ctx.drawImage(layers.grate.c, 0, 0);
+    if (!wet) {
+      const fr = rng(Math.floor(t * 10));
+      for (const f of layers.fire.flames) {
+        const k = (0.55 + 0.45 * Math.sin(t * 9 + f.p) * Math.sin(t * 5.3 + f.p * 2)) * power;
+        if (k < 0.15) continue;
+        // a tongue licking outward: dim tip, orange body, bright root
+        const s = f.s * k, ox = Math.cos(f.a), oy = Math.sin(f.a), w = Math.sin(t * 7 + f.p) * 1.2;
+        ellipseFill(ctx, f.x + ox * s * 1.3 + w, f.y + oy * s * 1.3, s * 0.55, s * 0.5, 'rgba(200,56,24,0.6)', fr, 0.8);
+        ellipseFill(ctx, f.x + ox * s * 0.5, f.y + oy * s * 0.5, s * 0.75, s * 0.65, 'rgba(255,138,42,0.9)', fr, 1);
+        if (s > 2) ellipseFill(ctx, f.x, f.y, s * 0.45, s * 0.4, '#ffd27a', fr, 0.5);
+      }
+    }
+
+    // ---- pan and what's in it ----
+    ctx.drawImage(layers.pan.c, 0, 0);
+    if (wet && !eat) for (let i = 0; i < 6; i++) if (Math.sin(t * 13 + i * 2.1) > 0.4) {             // stove flame peeking at the rim
+      const a = i * 1.05 + t * 0.3; px(ctx, pcx + Math.cos(a) * (PAN_R + 1), pcy + Math.sin(a) * (PAN_R + 1), i % 2 ? '#6a8aff' : '#a8c0ff');
+    }
+    const cyc = 14, k = Math.floor(this.ct / cyc), ph = (this.ct % cyc) / cyc;
+    const flipping = busy && !eat && ph > 0.84;
+    const fp = flipping ? clamp01((ph - 0.88) / 0.1) : 0;            // 0..1 through the turn
+    let blade = [rig.B[0] + Math.sin(t * 1.3) * 1.5, rig.B[1] + Math.cos(t * 1.1)];
+    const ang = -0.5, perp = [-Math.sin(ang), Math.cos(ang)];
+    if (!eat) {
+      if (food) {
+        ckPotatoes(ctx, S, pcx, pcy, done, 0, 0.7, 25);                 // shore lunch: fish over potatoes and onions
+        const f = FISH[food], len = Math.min(46, f.len * 3.3), wid = 15;
+        for (let i = 0; i < 2; i++) {
+          const flips = i === 0 ? Math.floor((k + 1) / 2) : Math.floor(k / 2);
+          const me = flipping && k % 2 === i;
+          const turned = me && fp > 0.5;
+          const skinUp = ((flips + (turned ? 1 : 0)) % 2) === 1;
+          const squash = me ? Math.abs(Math.cos(Math.PI * fp)) : 1, lift = me ? Math.round(Math.sin(Math.PI * fp) * 3) : 0;
+          const fx = pcx + perp[0] * (i ? 8.5 : -8.5), fy = pcy + perp[1] * (i ? 8.5 : -8.5);
+          ckFillet(ctx, S, food, fx, fy, ang, len, wid, skinUp, done, squash, lift, i * 3 + 1);
+          if (me) blade = [fx - lift, fy + 2 - lift];
+        }
+      } else {
+        // stirred every cycle: the spatula sweeps round, then the cubes settle in new places
+        ckPotatoes(ctx, S, pcx, pcy, done, k, 1.8, 23);
+        if (flipping) { const a = fp * 6.28; blade = [pcx + Math.cos(a) * 12, pcy + Math.sin(a) * 12]; }
+      }
+      ckSizzle(ctx, pcx, pcy, t, wet ? 16 : 22);
+      ckPuffs(ctx, L, pcx + 4, pcy - 4, t, 7, '#eef0f2', 0.2 + done * 0.1, [16, -26], 0.3);
+    } else {
+      // leftovers: a few browned bits in the oil
+      const rr = rng(5);
+      for (let i = 0; i < 16; i++) px(ctx, pcx + (rr() - 0.5) * 40, pcy + (rr() - 0.5) * 40, rr() < 0.5 ? '#8a5420' : '#c8892e');
+    }
+    // coffee
+    if (!wet) ckPuffs(ctx, L, lay.perc[0] + 14, lay.perc[1] - 2, t, 5, '#e8ecf0', 0.25, [10, -16], 0.4);
+    if (!wet && Math.sin(t * 4) > 0.3) px(ctx, lay.perc[0], lay.perc[1], '#6a4020');                 // perking in the glass knob
+
+    // ---- the cook ----
+    if (!eat) {
+      const lh = [blade[0] - 46 + (rig.B[0] - blade[0]) * 0.5, blade[1] + 14 + (rig.B[1] - blade[1]) * 0.5];
+      ckSpatula(ctx, S, lh, blade);
+      ckArm(ctx, S, rig.lRoot, lh, wet);
+      ckArm(ctx, S, rig.rRoot, rig.grip, wet);
+    } else {
+      // eating off the plate held in one hand; the fork goes up to the mouth below the frame
+      const pl = [rig.B[0] - 18, rig.B[1] + 40];
+      ckPlate(ctx, S, pl[0], pl[1]);
+      const left = 1 - prog;                                         // how much is left on the plate
+      if (food) {
+        const f = FISH[food];
+        ckFillet(ctx, S, food, pl[0] - 2, pl[1] - 3, -0.4, Math.max(6, Math.min(28, f.len * 2.2) * left), 10, false, 1, 1, 0, 2);
+        ckPotatoes(ctx, S, pl[0] + 6, pl[1] + 7, 1, 0, 0.25 * left + 0.05, 6);
+      } else ckPotatoes(ctx, S, pl[0], pl[1], 1, 0, 0.6 * left + 0.05, 13);
+      const bite = (t % 6) / 6, up = bite > 0.55 && bite < 0.85 ? Math.sin(Math.PI * (bite - 0.55) / 0.3) : 0;
+      const fh = [pl[0] + 10 - up * 2, pl[1] + 2 + up * 26];
+      ckArm(ctx, S, rig.lRoot, [pl[0] - 18, pl[1] + 6], wet);
+      ckArm(ctx, S, rig.rRoot, fh, wet);
+      ckFork(ctx, S, fh, [-0.5, -0.86]);
+      ckMug(ctx, S, pl[0] + 52, pl[1] - 6, true, t, L);
+    }
+
+    // ---- smoke, rain, light ----
+    if (wet) {
+      ckPuffs(ctx, L, lay.ring[0] - 50, lay.ring[1], t, 10, '#a8a8ae', 0.32, [-10, -40], 0.12);
+      // drips off the tarp hem, and rain rings outside it
+      for (let i = 0; i < 12; i++) {
+        const y = (i * 15 + 7) % H, x = ckDripX(y) + 1, p = (t * (0.8 + (i % 3) * 0.2) + i * 0.37) % 1;
+        if (p < 0.3) { px(ctx, x - 1, y, 'rgba(220,230,240,0.8)'); px(ctx, x + 1, y, 'rgba(220,230,240,0.8)'); px(ctx, x, y - 1, 'rgba(220,230,240,0.6)'); }
+      }
+      const rr = rng(Math.floor(t * 3));
+      for (let i = 0; i < 22; i++) {
+        const y = rr() * H, x = ckDripX(y) + 6 + rr() * (W - ckDripX(y)), s = 1 + ((t * 3 + i) % 1) * 2.5;
+        ctx.fillStyle = 'rgba(210,222,236,0.45)';
+        ellipseFill(ctx, x, y, s, s * 0.7, ctx.fillStyle);
+        ellipseFill(ctx, x, y, s - 1, s * 0.7 - 1, rgba(L.S('#4a5462'), 0.35));
+      }
+    } else {
+      ckPuffs(ctx, L, lay.ring[0] + 30, lay.ring[1] - 30, t, 8, '#c8c8cc', 0.16, [40, -50], 0.1);
+      for (let i = 0; i < 5; i++) {                                    // sparks
+        const p = (t * 0.6 + i / 5) % 1, a = i * 1.9 + Math.floor(t * 0.6 + i / 5) * 2.3;
+        px(ctx, lay.ring[0] + Math.cos(a) * (30 + p * 40), lay.ring[1] + Math.sin(a) * (26 + p * 34) - p * 10, p < 0.5 ? '#ffd27a' : '#ff8a2a');
+      }
+    }
+    if (power > 0) {
+      const a = (0.05 + L.glow * 0.3) * power * (0.92 + 0.08 * Math.sin(t * 13));
+      const g = ctx.createRadialGradient(lay.ring[0], lay.ring[1], 10, lay.ring[0], lay.ring[1], 170);
+      g.addColorStop(0, `rgba(255,128,48,${a.toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255,100,30,0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+    }
+    finishScene(ctx, layers, L, t, null);
   },
 };

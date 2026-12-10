@@ -29,8 +29,16 @@
 
   <section id="settingsPanel" class="panel" hidden>
     <h2>Settings</h2>
+    <h3>Scene</h3>
     <div class="row"><span>Time of day</span><div class="picker"><button id="timePrev" class="btn arrow">&#x25C0;</button><span id="timeVal"></span><button id="timeNext" class="btn arrow">&#x25B6;</button></div></div>
     <div class="row"><span>Weather</span><div class="picker"><button id="weatherPrev" class="btn arrow">&#x25C0;</button><span id="weatherVal"></span><button id="weatherNext" class="btn arrow">&#x25B6;</button></div></div>
+    <h3>Timer</h3>
+    <div class="row"><span>Focus</span><div class="picker"><button id="focusPrev" class="btn arrow">&#x25C0;</button><span id="focusVal"></span><button id="focusNext" class="btn arrow">&#x25B6;</button></div></div>
+    <div class="row"><span>Short break</span><div class="picker"><button id="shortPrev" class="btn arrow">&#x25C0;</button><span id="shortVal"></span><button id="shortNext" class="btn arrow">&#x25B6;</button></div></div>
+    <div class="row"><span>Long break</span><div class="picker"><button id="longPrev" class="btn arrow">&#x25C0;</button><span id="longVal"></span><button id="longNext" class="btn arrow">&#x25B6;</button></div></div>
+    <div class="row"><span>Long break after</span><div class="picker"><button id="cyclePrev" class="btn arrow">&#x25C0;</button><span id="cycleVal"></span><button id="cycleNext" class="btn arrow">&#x25B6;</button></div></div>
+    <h3>Sound</h3>
+    <div class="row"><span>Ambience</span><div class="picker"><button id="ambPrev" class="btn arrow">&#x25C0;</button><span id="ambVal"></span><button id="ambNext" class="btn arrow">&#x25B6;</button></div></div>
     <div class="row"><span>End chime</span><div class="picker"><button id="chimeToggle" class="btn"><span id="chimeVal"></span></button></div></div>
     <button class="btn small" data-close>Done</button>
   </section>
@@ -48,6 +56,7 @@
   <script src="js/lighting.js"></script>
   <script src="js/sprites.js"></script>
   <script src="js/scenes.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>
