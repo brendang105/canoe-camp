@@ -1,0 +1,16 @@
+{
+  "name": "canoe-camp",
+  "version": "0.1.0",
+  "description": "Canoe Camp: a pixel-art Boundary Waters focus timer",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "serve": "node tools/serve.js"
+  },
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "devDependencies": {
+    "electron": "^45.7.0"
+  }
+}

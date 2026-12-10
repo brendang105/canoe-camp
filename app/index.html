@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+  <title>Canoe Camp</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+  <canvas id="screen" width="320" height="180"></canvas>
+
+  <div id="titlebar">
+    <div class="drag"></div>
+    <button id="btnMini" title="Mini mode (M)">&#x29C9;</button>
+    <button id="btnMin" title="Minimize">&#x2013;</button>
+    <button id="btnClose" title="Close">&#x2715;</button>
+  </div>
+
+  <nav id="homeMenu" class="sign">
+    <button id="btnTasks" class="btn">Tasks</button>
+    <button id="btnSettings" class="btn">Settings</button>
+  </nav>
+
+  <section id="tasksPanel" class="panel" hidden>
+    <h2>Choose a task</h2>
+    <div id="taskList"></div>
+    <button class="btn small" data-close>Back to camp</button>
+  </section>
+
+  <section id="settingsPanel" class="panel" hidden>
+    <h2>Settings</h2>
+    <div class="row"><span>Time of day</span><div class="picker"><button id="timePrev" class="btn arrow">&#x25C0;</button><span id="timeVal"></span><button id="timeNext" class="btn arrow">&#x25B6;</button></div></div>
+    <div class="row"><span>Weather</span><div class="picker"><button id="weatherPrev" class="btn arrow">&#x25C0;</button><span id="weatherVal"></span><button id="weatherNext" class="btn arrow">&#x25B6;</button></div></div>
+    <div class="row"><span>End chime</span><div class="picker"><button id="chimeToggle" class="btn"><span id="chimeVal"></span></button></div></div>
+    <button class="btn small" data-close>Done</button>
+  </section>
+
+  <div id="taskControls" hidden>
+    <button id="startBtn" class="btn big" hidden>Start focus</button>
+    <div class="bar">
+      <button id="pauseBtn" class="btn small">Pause</button>
+      <button id="skipBtn" class="btn small">Skip</button>
+      <button id="campBtn" class="btn small">Camp</button>
+    </div>
+  </div>
+
+  <script src="js/util.js"></script>
+  <script src="js/lighting.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/scenes.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

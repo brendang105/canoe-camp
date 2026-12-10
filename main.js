@@ -1,0 +1,75 @@
+'use strict';
+const { app, BrowserWindow, ipcMain, screen } = require('electron');
+const path = require('path');
+
+const NORMAL = { width: 960, height: 540 };
+const MINI = { width: 320, height: 180 };
+
+let win = null;
+let mini = false;
+let normalBounds = null;
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: NORMAL.width,
+    height: NORMAL.height,
+    useContentSize: true,
+    minWidth: 240,
+    minHeight: 135,
+    frame: false,
+    backgroundColor: '#0b0f14',
+    title: 'Canoe Camp',
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      // keep the timer precise while minimized; the renderer skips drawing when hidden
+      backgroundThrottling: false,
+    },
+  });
+  win.setAspectRatio(16 / 9);
+  win.setMenuBarVisibility(false);
+
+  const query = {};
+  if (process.env.FT_SPEED) query.speed = process.env.FT_SPEED; // dev: run timers faster
+  win.loadFile(path.join(__dirname, 'app', 'index.html'), { query });
+  win.once('ready-to-show', () => win.show());
+  if (process.env.FT_DEBUG) {
+    win.webContents.on('console-message', (e) => console.log(`[renderer:${e.level}] ${e.message} (${e.sourceId}:${e.lineNumber})`));
+  }
+  win.on('focus', () => win.flashFrame(false));
+  win.on('closed', () => { win = null; });
+}
+
+function setMini(on) {
+  if (!win || on === mini) return mini;
+  if (on) {
+    normalBounds = win.getBounds();
+    const area = screen.getDisplayMatching(normalBounds).workArea;
+    win.setBounds({
+      x: area.x + area.width - MINI.width - 16,
+      y: area.y + area.height - MINI.height - 16,
+      width: MINI.width,
+      height: MINI.height,
+    });
+    win.setAlwaysOnTop(true, 'floating');
+    win.setSkipTaskbar(false);
+  } else {
+    win.setAlwaysOnTop(false);
+    if (normalBounds) win.setBounds(normalBounds);
+  }
+  mini = on;
+  win.webContents.send('mini-changed', mini);
+  return mini;
+}
+
+ipcMain.handle('win:toggleMini', () => setMini(!mini));
+ipcMain.on('win:close', () => win && win.close());
+ipcMain.on('win:minimize', () => win && win.minimize());
+ipcMain.on('win:attention', () => {
+  if (win && !win.isFocused()) win.flashFrame(true);
+});
+
+app.whenReady().then(createWindow);
+app.on('window-all-closed', () => app.quit());
