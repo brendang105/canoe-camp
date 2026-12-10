@@ -16,8 +16,9 @@ const TIMER_STEPS = {
 };
 const VOL_STEPS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const TASKS = {
-  shoreFishing: { name: 'Shore fishing', blurb: 'Cast from the granite point and watch the bobber.', scene: 'fish', breakLabel: 'Walking back' },
-  canoeFishing: { name: 'Canoe fishing', blurb: 'Drift off the point with a line out and the loons for company.', scene: 'canoe', breakScene: 'canoe', breakLabel: 'Paddling back' },
+  shoreFishing: { name: 'Shore fishing', blurb: 'Cast from the granite point and watch the bobber.', scene: 'fish', breakLabel: 'Walking back', fishing: 'shore' },
+  canoeFishing: { name: 'Canoe fishing', blurb: 'Drift off the point with a line out and the loons for company.', scene: 'canoe', breakScene: 'canoe', breakLabel: 'Paddling back', fishing: 'canoe' },
+  paddling: { name: 'Paddling', blurb: 'Paddle down the lake past islands and lily pads; drift on the break.', scene: 'paddle', breakScene: 'paddle', breakLabel: 'Drifting', paddles: true },
   cooking: { name: 'Cooking', blurb: 'Fry your latest catch on the grate, then eat by the fire.', scene: 'cook', breakScene: 'cook', breakLabel: 'Eating', cooks: true },
 };
 
@@ -33,6 +34,22 @@ const cooler = JSON.parse(localStorage.getItem(COOLER_KEY) || '[]');
 const saveCooler = () => localStorage.setItem(COOLER_KEY, JSON.stringify(cooler.slice(-12)));
 const dishName = (fish) => (fish ? FISH[fish].name : 'Potatoes and onions');
 
+// ---------- journal: every catch (and skunked session), plus distance paddled ----------
+const JOURNAL_KEY = 'canoeCamp.journal.v1';
+const journal = Object.assign({ catches: [], km: 0 }, JSON.parse(localStorage.getItem(JOURNAL_KEY) || '{}'));
+const saveJournal = () => { journal.catches = journal.catches.slice(-1000); localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal)); };
+const FISH_SIZE = { walleye: [13, 27], smallmouth: [10, 20], pike: [18, 40], laketrout: [16, 32] };   // inches
+const rollLength = (f) => { const [a, b] = FISH_SIZE[f]; return Math.round((a + (b - a) * Math.pow(Math.random(), 1.8)) * 2) / 2; };
+const fmtIn = (n) => n + '"';
+const fmtKm = (km) => km.toFixed(km < 10 ? 1 : 0) + ' km';
+function logCatch(f, where) {
+  const h = activeHour(), wx = activeWeather();
+  const e = { f, at: Date.now(), where, wx, tod: h >= 22 || h < 4.8 ? 'night' : h < 7.5 ? 'dawn' : h < 18.5 ? 'day' : h < 20.5 ? 'golden' : 'dusk' };
+  if (f) e.in = rollLength(f);
+  journal.catches.push(e); saveJournal();
+  return e;
+}
+
 // ---------- game state ----------
 const game = {
   screen: 'home',      // 'home' | 'task'
@@ -42,10 +59,12 @@ const game = {
   endAt: 0, remain: DUR.focus,
   count: 0,            // focus sessions finished in this cycle
   catch: null,
+  catchIn: 0,          // length of the latest catch, inches
+  km: 0,               // paddling: distance this trip
   dish: undefined,     // cooking: the fish in the pan (null = potatoes and onions)
 };
 
-const SCENES = { fish: FishScene, canoe: CanoeScene, trail: TrailScene, cook: CookScene };
+const SCENES = { fish: FishScene, canoe: CanoeScene, trail: TrailScene, cook: CookScene, paddle: PaddleScene };
 function currentScene() {
   if (game.screen === 'home') return { scene: CampScene, mode: 'idle' };
   const task = TASKS[game.task];
@@ -80,8 +99,9 @@ function phaseDone() {
       game.catch = game.dish;                      // what's on your plate for the break
       const ci = game.dish ? cooler.lastIndexOf(game.dish) : -1;
       if (ci >= 0) { cooler.splice(ci, 1); saveCooler(); }
-    } else {
+    } else if (TASKS[game.task].fishing) {
       game.catch = rollCatch();
+      game.catchIn = logCatch(game.catch, TASKS[game.task].fishing).in || 0;
       if (game.catch) { cooler.push(game.catch); saveCooler(); }
     }
     startPhase(game.count >= cycleLen() ? 'long' : 'short');
@@ -95,7 +115,7 @@ function phaseDone() {
 }
 
 const Actions = {
-  chooseTask(id) { game.screen = 'task'; game.task = id; game.count = 0; game.catch = null; startPhase('focus'); },
+  chooseTask(id) { game.screen = 'task'; game.task = id; game.count = 0; game.catch = null; game.km = 0; startPhase('focus'); },
   start() { if (game.screen === 'task' && game.phase === 'ready') startPhase('focus'); },
   togglePause() {
     if (!game.running) return Actions.start();
@@ -108,8 +128,16 @@ const Actions = {
 };
 
 // timer runs on its own interval so it keeps going while the window is hidden
+let lastTick = Date.now();
 setInterval(() => {
+  const now = Date.now(), step = Math.min(5, (now - lastTick) / 1000) * SPEED;
+  lastTick = now;
   if (game.screen !== 'task' || !game.running || game.paused) return;
+  if (game.phase === 'focus' && TASKS[game.task].paddles) {
+    const d = (step * PADDLE.kmh) / 3600;
+    game.km += d; journal.km += d;
+    if (Math.floor(journal.km * 10) !== Math.floor((journal.km - d) * 10)) saveJournal();   // every 100 m
+  }
   game.remain = Math.max(0, ((game.endAt - Date.now()) * SPEED) / 1000);
   if (game.remain <= 0) phaseDone();
 }, 250);
@@ -181,8 +209,8 @@ function drawHUD(ctx, L, t) {
   const task = TASKS[game.task];
   const title = game.phase === 'short' ? 'Break' : game.phase === 'long' ? 'Long break' : task.name;
   let sub;
-  if (game.phase === 'focus' || game.phase === 'ready') sub = `Focus ${Math.min(game.count + 1, cycleLen())}/${cycleLen()}` + (task.cooks && game.dish !== undefined ? ` · ${dishName(game.dish)}` : '');
-  else if (game.phase === 'short') sub = `${task.breakLabel} · ${task.cooks ? dishName(game.catch) : game.catch ? FISH[game.catch].name : 'skunked'}`;
+  if (game.phase === 'focus' || game.phase === 'ready') sub = `Focus ${Math.min(game.count + 1, cycleLen())}/${cycleLen()}` + (task.cooks && game.dish !== undefined ? ` · ${dishName(game.dish)}` : '') + (task.paddles && game.km > 0.05 ? ` · ${fmtKm(game.km)}` : '');
+  else if (game.phase === 'short') sub = `${task.breakLabel} · ${task.cooks ? dishName(game.catch) : task.paddles ? fmtKm(game.km) + ' paddled' : game.catch ? FISH[game.catch].name + ' ' + fmtIn(game.catchIn) : 'skunked'}`;
   else sub = 'Night at camp';
   if (game.phase === 'ready') sub = 'Ready · ' + sub;
   const timeStr = fmt(game.phase === 'ready' ? DUR.focus : game.remain);
@@ -233,6 +261,8 @@ const UI = {
     $('homeMenu').hidden = !home || !!this.panel;
     $('tasksPanel').hidden = this.panel !== 'tasks';
     $('settingsPanel').hidden = this.panel !== 'settings';
+    $('journalPanel').hidden = this.panel !== 'journal';
+    $('btnJournal').hidden = !home || !!this.panel;
     $('taskControls').hidden = home;
     $('startBtn').hidden = home || game.phase !== 'ready';
     $('startBtn').textContent = `Start focus ${Math.min(game.count + 1, cycleLen())}/${cycleLen()}`;
@@ -264,10 +294,40 @@ function buildTaskList() {
   }
 }
 
+// ---------- catch log ----------
+const TOD_LABEL = { dawn: 'dawn', day: 'day', golden: 'golden hour', dusk: 'dusk', night: 'night' };
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function buildJournal() {
+  const all = journal.catches, fish = all.filter((c) => c.f), skunks = all.length - fish.length;
+  $('journalStats').textContent = `${fish.length} fish · ${skunks} skunked · ${fmtKm(journal.km)} paddled`;
+  const best = $('journalBest'), list = $('journalList');
+  best.replaceChildren(); list.replaceChildren();
+  if (!fish.length) best.appendChild(el('p', 'jempty', 'No fish yet. Try shore or canoe fishing.'));
+  for (const f of Object.keys(FISH)) {
+    const mine = fish.filter((c) => c.f === f);
+    if (!mine.length) continue;
+    const top = mine.reduce((a, b) => (b.in > a.in ? b : a));
+    const row = el('div');
+    row.append(el('span', null, `${FISH[f].name} ×${mine.length}`), el('span', null, `${top.in}″ · ${new Date(top.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`));
+    best.appendChild(row);
+  }
+  const recent = all.slice(-30).reverse();
+  if (!recent.length) list.appendChild(el('p', 'jempty', 'Nothing logged yet.'));
+  for (const c of recent) {
+    const li = el('li', c.f ? null : 'skunk');
+    const when = new Date(c.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const what = c.f ? `${FISH[c.f].name} · ${c.in}″` : 'Skunked';
+    const where = `${c.where === 'canoe' ? 'from the canoe' : 'from shore'} · ${TOD_LABEL[c.tod] || c.tod} · ${(WEATHER[c.wx] ? WEATHER[c.wx].label : c.wx).toLowerCase()}`;
+    li.append(el('span', null, `${what}, ${where}`), el('span', 'when', when));
+    list.appendChild(li);
+  }
+}
+
 function wireUI() {
   buildTaskList();
   $('btnTasks').onclick = () => { buildTaskList(); UI.open('tasks'); };
   $('btnSettings').onclick = () => UI.open('settings');
+  $('btnJournal').onclick = () => { buildJournal(); UI.open('journal'); };
   document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => UI.close()));
   $('timePrev').onclick = () => { settings.time = cycle(TIME_ORDER, settings.time, -1); saveSettings(); UI.sync(); };
   $('timeNext').onclick = () => { settings.time = cycle(TIME_ORDER, settings.time, 1); saveSettings(); UI.sync(); };
@@ -303,6 +363,7 @@ function wireUI() {
     if (e.key === ' ') { e.preventDefault(); if (game.screen === 'task') Actions.togglePause(); }
     else if (e.key === 'm' || e.key === 'M') Desk.toggleMini();
     else if (e.key === 'Escape') { if (UI.panel) UI.close(); }
+    else if ((e.key === 'j' || e.key === 'J') && game.screen === 'home') { if (UI.panel === 'journal') UI.close(); else if (!UI.panel) { buildJournal(); UI.open('journal'); } }
   });
   UI.sync();
 }

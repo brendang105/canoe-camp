@@ -50,6 +50,18 @@ body:hover #titlebar { opacity: 1; }
 .picker { display: flex; align-items: center; gap: .6em; }
 .picker > span { min-width: 11em; text-align: center; }
 
+/* catch log: a small journal in the bottom-right corner of camp */
+#btnJournal { position: fixed; right: 2.2vw; bottom: 3.5vh; width: 2.8rem; height: 2.8rem; padding: .3em; cursor: pointer; opacity: .55;
+  background: rgba(30, 18, 10, .55); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px rgba(125, 86, 52, .6); transition: opacity .2s; }
+#btnJournal:hover { opacity: 1; }
+#btnJournal svg { width: 100%; height: 100%; display: block; }
+.jstats { margin: 0; opacity: .85; font-size: .9rem; letter-spacing: .06em; }
+.jbest, .jlist { display: grid; gap: .25em; margin: 0; padding: 0; list-style: none; font-size: .85rem; }
+.jbest > div, .jlist > li { display: flex; justify-content: space-between; gap: 1em; padding: .3em .6em; background: #3a2717; border: 1px solid var(--ink); }
+.jlist .when { opacity: .6; white-space: nowrap; }
+.jlist .skunk { opacity: .55; }
+.jempty { opacity: .6; font-size: .85rem; margin: 0; }
+
 /* in-task controls fade in on hover */
 #taskControls { position: fixed; left: 0; right: 0; bottom: 3.5vh; display: flex; flex-direction: column; align-items: center; gap: .7em; }
 #taskControls .bar { display: flex; gap: .5em; opacity: 0; transition: opacity .2s; }
@@ -58,5 +70,7 @@ body:hover #taskControls .bar { opacity: 1; }
 /* mini mode: keep the scene clean, controls only on hover */
 body.mini #homeMenu { opacity: 0; transition: opacity .2s; padding: .3em; }
 body.mini:hover #homeMenu { opacity: 1; }
+body.mini #btnJournal { opacity: 0; }
+body.mini:hover #btnJournal { opacity: .55; }
 body.mini .panel { width: 92vw; padding: .6em .8em; gap: .4em; }
 body.mini #taskControls { bottom: 2vh; }

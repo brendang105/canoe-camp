@@ -123,13 +123,13 @@ function forestBand(ctx, L, rnd, x0, x1, base, hMin, hMax, depth, taper = 40) {
 }
 
 // Mist that pools at the base of a layer: transparent at y, densest at y+h.
-function mistBand(ctx, L, y, h, a) {
+function mistBand(ctx, L, y, h, a, w = W) {
   const c = mixRGB(L.atmos, [255, 255, 255], L.night ? 0.04 : 0.14).map(Math.round);
   const g = ctx.createLinearGradient(0, y, 0, y + h);
   g.addColorStop(0, `rgba(${c},0)`);
   g.addColorStop(1, `rgba(${c},${a})`);
   ctx.fillStyle = g;
-  ctx.fillRect(0, y, W, h);
+  ctx.fillRect(0, y, w, h);
 }
 
 // ---------- water ----------
@@ -146,18 +146,18 @@ function drawWater(ctx, L, y0, seed = 3) {
 }
 
 // Mirror a transparent layer's content below the waterline, darkened and broken up.
-function reflect(ctx, src, axisY, L, alpha = 0.55) {
-  const tmp = makeLayer();
+function reflect(ctx, src, axisY, L, alpha = 0.55, w = W) {
+  const tmp = makeLayer(w, H);
   for (let i = 0; i < 70; i++) {
     const sy = axisY - 1 - i, dy = axisY + i;
     if (sy < 0 || dy >= H) break;
     if (i % 5 === 4) continue;
     const wob = i > 4 ? Math.round(Math.sin(i * 0.9)) : 0;
-    tmp.x.drawImage(src, 0, sy, W, 1, wob, dy, W, 1);
+    tmp.x.drawImage(src, 0, sy, w, 1, wob, dy, w, 1);
   }
   tmp.x.globalCompositeOperation = 'source-atop';
   tmp.x.fillStyle = rgba(rgb2hex(mixRGB(L.waterBot, [0, 0, 0], 0.3)), 0.45);
-  tmp.x.fillRect(0, 0, W, H);
+  tmp.x.fillRect(0, 0, w, H);
   ctx.globalAlpha = alpha;
   ctx.drawImage(tmp.c, 0, 0);
   ctx.globalAlpha = 1;
@@ -884,7 +884,23 @@ const TrailScene = {
 };
 
 // ---------- CANOE FISHING (out on the lake; break = paddling back to camp) ----------
-const CANOE_SC = { x: 62, top: 152, len: 98 };   // gunwale height at midships; waterline is top + 7
+// The near-side paddle for a stroke pose from CanoeScene.stroke(); the blade under the waterline shows faintly.
+function drawPaddleStroke(ctx, L, A, st, wl) {
+  const S = L.S;
+  const clipTo = (fn, below) => { ctx.save(); ctx.beginPath(); ctx.rect(0, below ? wl + 1 : 0, W, below ? H : wl + 1); ctx.clip(); if (below) ctx.globalAlpha = 0.25; fn(); ctx.restore(); };
+  const G = [A.x + st.G[0], A.y + st.G[1]], B = [A.x + st.B[0], A.y + st.B[1]];
+  const bl = [G[0] + (B[0] - G[0]) * 0.72, G[1] + (B[1] - G[1]) * 0.72];
+  const paddleFn = () => {
+    line(ctx, G[0], G[1], bl[0], bl[1], S('#b8874e'));
+    line(ctx, bl[0], bl[1], B[0], B[1], S('#a0743e'), 3);
+    rect(ctx, G[0] - 1, G[1] - 1, 3, 1, S('#7a5530'));
+  };
+  clipTo(paddleFn, false); clipTo(paddleFn, true);
+  for (const h of [st.G, st.H]) rect(ctx, A.x + h[0], A.y + h[1], 2, 2, S(P.skin));
+  const sp = rgba(L.S('#e8f0f8'), 0.7);
+  if (st.p < 0.1 || (st.p > 0.5 && st.p < 0.6)) { px(ctx, B[0] - 1, wl - 1, sp); px(ctx, B[0] + 2, wl - 2, sp); px(ctx, B[0] + 1, wl, sp); }
+  if (st.p > 0.6 && st.p < 0.9) px(ctx, B[0], B[1] + 2 + ((st.p * 20) % 4), sp);
+}const CANOE_SC = { x: 62, top: 152, len: 98 };   // gunwale height at midships; waterline is top + 7
 const POINT_WL = 114, ISLE_WL = 101, CAMP_FIRE = [252, 108];
 
 const CanoeScene = {
@@ -1097,18 +1113,7 @@ const CanoeScene = {
         clipTo(() => drawFish(ctx, S, game.catch, fx, c.top + 2), false);
         clipTo(() => drawFish(ctx, S, game.catch, fx, c.top + 2), true);
       }
-      const G = [A.x + st.G[0], A.y + st.G[1]], B = [A.x + st.B[0], A.y + st.B[1]];
-      const bl = [G[0] + (B[0] - G[0]) * 0.72, G[1] + (B[1] - G[1]) * 0.72];
-      const paddleFn = () => {
-        line(ctx, G[0], G[1], bl[0], bl[1], S('#b8874e'));
-        line(ctx, bl[0], bl[1], B[0], B[1], S('#a0743e'), 3);
-        rect(ctx, G[0] - 1, G[1] - 1, 3, 1, S('#7a5530'));
-      };
-      clipTo(paddleFn, false); clipTo(paddleFn, true);
-      for (const h of [st.G, st.H]) rect(ctx, A.x + h[0], A.y + h[1], 2, 2, S(P.skin));
-      const sp = rgba(L.S('#e8f0f8'), 0.7);
-      if (st.p < 0.1 || (st.p > 0.5 && st.p < 0.6)) { px(ctx, B[0] - 1, wl - 1, sp); px(ctx, B[0] + 2, wl - 2, sp); px(ctx, B[0] + 1, wl, sp); }
-      if (st.p > 0.6 && st.p < 0.9) px(ctx, B[0], B[1] + 2 + ((st.p * 20) % 4), sp);
+      drawPaddleStroke(ctx, L, A, st, wl);
     }
     if (cl) bobber(ctx, L, cl);
     ctx.drawImage(layers.front.c, 0, 0);
@@ -1116,8 +1121,214 @@ const CanoeScene = {
   },
 };
 
-// ---------- COOKING (overhead: looking straight down into the pan; break = eating) ----------
-// About 0.6 cm a pixel, so the frame is ~2 m of ground: the fire ring fills the middle and the
+// ---------- PADDLING (travelling down the lake; break = drifting with the paddle across the gunwales) ----------
+// The canoe holds its place and the lake slides past in bands: far treeline, islands, lily pads, near water,
+// and now and then something big and dark in the foreground. Each band is a wide strip that tiles.
+const PADDLE = { V: 9, kmh: 4.5 };           // near-water scroll at cruising pace (px/s); paddling speed for the log
+const PD = { hz: 96, mwl: 107, far: 640, mid: 960, pads: 640, near: 640, front: 1280 };
+const tile3 = (w, fn) => { for (const off of [-w, 0, w]) fn(off); };
+
+const PaddleScene = {
+  id: 'paddle',
+  water: [PD.hz + 2, 180],
+  scroll: 0, speed: 0,
+  build(L) {
+    setRim(L);
+    const S = L.S, HZ = PD.hz, MWL = PD.mwl;
+    const base = makeLayer(), far = makeLayer(PD.far, H), mid = makeLayer(PD.mid, H), pads = makeLayer(PD.pads, H), near = makeLayer(PD.near, H), front = makeLayer(PD.front, H);
+    drawSky(base.x, L, HZ + 1);
+    drawCelestial(base.x, L);
+    drawClouds(base.x, L, 4, 56, 61);
+    ridge(base.x, L, 62, HZ, 62, 82, 0.9);
+    mistBand(base.x, L, 64, HZ - 64, 0.3);
+    ridge(base.x, L, 63, HZ, 76, 88, 0.82, P2.hillD);
+    mistBand(base.x, L, 78, HZ - 78, 0.25);
+    drawWater(base.x, L, HZ + 1, 19);
+
+    // far shore: a low treeline on the horizon
+    const fs = makeLayer(PD.far, H);
+    tile3(PD.far, (off) => mixedForest(fs.x, L, rng(64), off, off + PD.far, HZ + 1, 4, 12, 0.72));
+    reflect(far.x, fs.c, HZ + 2, L, 0.45, PD.far);
+    far.x.drawImage(fs.c, 0, 0);
+    mistBand(far.x, L, HZ - 8, 9, 0.3, PD.far);
+
+    // islands and a rocky point, closer in
+    const ms = makeLayer(PD.mid, H), dM = 0.4, SM = (h) => S(h, dM);
+    const isle = (x0, x1, seed) => {
+      const r = rng(seed);
+      for (let x = x0; x < x1; x++) {
+        const e = Math.min(x - x0, x1 - x), hh = Math.min(4, Math.round(e / 4)) + (r() < 0.3 ? 1 : 0);
+        rect(ms.x, x, MWL - hh, 1, hh + 1, SM(r() < 0.3 ? P.graniteL : P.granite));
+        px(ms.x, x, MWL, SM(P.graniteD));
+      }
+      mixedForest(ms.x, L, r, x0 + 6, x1 - 6, MWL - 2, 10, 26, dM + 0.04, 16);
+      reeds(ms.x, S, r, x0 - 6, x1 + 6, () => MWL - 1, 0.3, 3);
+      return r;
+    };
+    let r = isle(40, 214, 65);
+    pineTree(ms.x, S, r, { x: 84, base: MWL - 3, h: 66, tw: 2, depth: dM, spread: 1.2, low: 0.52, clumps: 9, fluff: 1.9 });
+    snag(ms.x, S, r, { x: 122, base: MWL - 3, h: 40, lean: 0.12, tw: 1, depth: dM, branches: 5 });
+    pineTree(ms.x, S, r, { x: 160, base: MWL - 3, h: 52, tw: 2, depth: dM, spread: 1.0, low: 0.5, clumps: 8, lean: -0.2, fluff: 1.8 });
+    r = isle(430, 500, 66);
+    pineTree(ms.x, S, r, { x: 462, base: MWL - 3, h: 74, tw: 2, depth: dM, spread: 1.3, low: 0.5, clumps: 10, lean: 0.3, fluff: 2 });
+    spruceTree(ms.x, S, r, { x: 478, base: MWL - 2, h: 22, w: 5, depth: dM, phase: 2 });
+    r = isle(660, 920, 67);
+    birchTree(ms.x, S, r, { x: 700, base: MWL - 3, h: 40, depth: dM, clumps: 4 });
+    pineTree(ms.x, S, r, { x: 742, base: MWL - 3, h: 80, tw: 2, depth: dM, spread: 1.4, low: 0.48, clumps: 11, fluff: 2 });
+    spruceTree(ms.x, S, r, { x: 790, base: MWL - 2, h: 34, w: 7, depth: dM, phase: 1 });
+    pineTree(ms.x, S, r, { x: 846, base: MWL - 3, h: 60, tw: 2, depth: dM, spread: 1.1, low: 0.5, clumps: 9, lean: -0.15, fluff: 1.8 });
+    for (const x of [96, 150, 470, 720, 810, 880]) stone(ms.x, SM, r, x, MWL - 1, 4 + r() * 5, 2 + r() * 2);
+    reflect(mid.x, ms.c, MWL + 1, L, 0.5, PD.mid);
+    mid.x.drawImage(ms.c, 0, 0);
+    mistBand(mid.x, L, MWL + 2, 26, 0.1 + (L.glow > 0.4 ? 0.08 : 0), PD.mid);
+
+    // lily pads out in the middle distance
+    const rp = rng(68);
+    for (const [cx, n] of [[70, 7], [250, 5], [380, 4], [520, 8]]) for (let i = 0; i < n; i++)
+      lilyPad(pads.x, S, rp, cx + (rp() - 0.5) * 44, 116 + rp() * 20, 2 + Math.round(rp() * 2), rp() < 0.15);
+
+    // near water: big pads and a half-sunk deadhead
+    const rn = rng(69);
+    for (const [cx, n] of [[110, 7], [450, 9]]) for (let i = 0; i < n; i++)
+      lilyPad(near.x, S, rn, cx + (rn() - 0.5) * 90, 158 + rn() * 20, 5 + Math.round(rn() * 3), rn() < 0.2);
+    const lg = S(P.trunkD), lgL = S(P.trunkL);
+    line(near.x, 286, 172, 330, 166, lg, 3); line(near.x, 286, 171, 330, 165, lgL); line(near.x, 330, 166, 336, 161, lg, 2);
+    for (const x of [284, 312, 334]) line(near.x, x - 4, 174 - (x - 284) / 8, x + 4, 174 - (x - 284) / 8, 'rgba(220,232,242,0.3)');
+
+    // foreground, passing fast and dark: a reed bed, a granite boulder, cattails
+    const f = front.x, rf = rng(70);
+    const dk = (h, k = 0.55) => mixHex(S(h), '#0a0d12', k), rd = (h) => dk(h, 0.35);
+    for (let x = 180; x < 270; x++) {
+      if (rf() > 0.8) continue;
+      const hgt = Math.round(8 + Math.sin(((x - 180) / 90) * Math.PI) * 18 + rf() * 8), lean = (rf() - 0.4) * 4;
+      for (let j = 0; j < hgt; j++) px(f, x + Math.round((lean * j) / hgt), 182 - j, j > hgt - 3 ? rd(P2.reedL) : rf() < 0.5 ? rd(P2.reed) : rd(P2.reedD));
+      if (hgt > 22 && rf() < 0.15) rect(f, x + Math.round(lean) - 1, 182 - hgt - 3, 2, 5, dk(P2.cattail, 0.4));
+    }
+    const g = dk(P.granite, 0.3), gD = dk(P.graniteD, 0.4), gL = dk(P.graniteL, 0.25);
+    // a granite hump just breaking the surface
+    ellipseFill(f, 840, 193, 40, 22, gD, rf, 2);
+    ellipseFill(f, 835, 191, 33, 18, g, rf, 2);
+    ellipseFill(f, 828, 178, 18, 4, gL, rf, 1.5);
+    for (let i = 0; i < 40; i++) px(f, 808 + rf() * 56, 174 + rf() * 8, dk(rf() < 0.5 ? P.moss : '#a8a070', 0.35));
+    rect(f, 798, 178, 88, H - 178, 'rgba(18,30,40,0.5)');
+    for (let i = 0; i < 26; i++) px(f, 800 + rf() * 84, 177 - (rf() < 0.3 ? 1 : 0), 'rgba(220,232,242,0.45)');
+    foregroundPlants(f, L, rng(71), 1080, 1150, { leaves: 10, cattails: 5, rise: 12 });
+    return Object.assign({ base, far, mid, pads, near, front }, buildOverlays(L));
+  },
+
+  // A pair of loons out on the water. They sit in the lily-pad band (it slides at 0.6 of the near water), swim,
+  // dive and come up somewhere else; once the canoe has left them behind, a new pair turns up ahead.
+  loons: null, rings: [],
+  drawLoons(ctx, L, dt, sc) {
+    const F = 0.6, sx = (lo) => lo.wx - sc * F;
+    const pair = (x0) => {
+      const dir = Math.random() < 0.6 ? -1 : 1, y = 118 + Math.random() * 8;
+      return [0, 1].map((i) => ({ wx: x0 + i * (12 + Math.random() * 10) + sc * F, y: y + i * (1 + Math.random() * 3), dir, mode: 'swim', tt: 8 + Math.random() * 30 }));
+    };
+    if (!this.loons) this.loons = pair(214);
+    if (this.loons.every((lo) => sx(lo) < -20)) this.loons = pair(W + 20 + Math.random() * 140);
+    const ring = (lo) => this.rings.push({ wx: lo.wx + 5, y: lo.y + 4, age: 0 });
+    const S = (h) => L.S(h, 0.12);
+    for (const lo of this.loons) {
+      lo.tt -= dt;
+      const x = sx(lo);
+      if (lo.mode === 'swim') {
+        lo.wx += lo.dir * 0.8 * dt;
+        drawLoon(ctx, S, x, lo.y, lo.dir);
+        if (lo.tt <= 0) { lo.mode = 'dive'; lo.tt = 0.6; }
+      } else if (lo.mode === 'dive') {
+        drawLoon(ctx, S, x, lo.y, lo.dir, lo.tt > 0.3 ? 3 : 1);
+        if (lo.tt <= 0) { lo.mode = 'under'; lo.tt = 5 + Math.random() * 7; ring(lo); }
+      } else if (lo.tt <= 0) {
+        lo.wx += (Math.random() - 0.3) * 50; lo.y = 117 + Math.random() * 10;
+        lo.dir = Math.random() < 0.5 ? -1 : 1; lo.mode = 'swim'; lo.tt = 15 + Math.random() * 35;
+        ring(lo);
+      }
+    }
+    // rings where one went down or came up
+    const rc = L.S('#e4ecf4');
+    this.rings = this.rings.filter((r) => (r.age += dt) < 1.8);
+    for (const r of this.rings) {
+      const rx = 2 + r.age * 5, ry = Math.max(1, rx * 0.3), cx = r.wx - sc * F;
+      ctx.fillStyle = rgba(rc, 0.45 * (1 - r.age / 1.8));
+      for (let a = 0; a < 18; a++) ctx.fillRect(Math.round(cx + Math.cos((a / 18) * Math.PI * 2) * rx), Math.round(r.y + Math.sin((a / 18) * Math.PI * 2) * ry), 1, 1);
+    }
+  },
+
+  draw(ctx, layers, L, t, game, dt) {
+    const S = L.S, wet = !!L.wx.rain;
+    dt = dt || 0.08;
+    // paddle only while the focus timer runs; otherwise glide to a stop
+    const paddling = !!game && game.phase === 'focus' && game.running && !game.paused;
+    const st = paddling ? CanoeScene.stroke(t) : null;
+    const pull = st && st.p < 0.55 ? Math.sin((Math.PI * st.p) / 0.55) : 0;
+    const target = paddling ? PADDLE.V * (0.75 + 0.5 * pull) : 0;
+    this.speed += (target - this.speed) * Math.min(1, dt * (paddling ? 2.5 : 0.35));
+    if (this.speed < 0.02) this.speed = 0;
+    this.scroll += this.speed * dt;
+    const sc = this.scroll, k = this.speed / PADDLE.V;
+    const band = (layer, w, f) => { const o = ((Math.floor(sc * f) % w) + w) % w; ctx.drawImage(layer.c, -o, 0); ctx.drawImage(layer.c, w - o, 0); };
+
+    ctx.drawImage(layers.base.c, 0, 0);
+    band(layers.far, PD.far, 0.08);
+    waterFX(ctx, L, t, this.water[0], this.water[1]);
+    band(layers.mid, PD.mid, 0.3);
+    // streaks on the water, sliding past faster the nearer they are
+    const hi = rgba(L.S('#e4ecf4'), 0.2), lo = rgba(rgb2hex(mixRGB(L.waterBot, [0, 0, 0], 0.3)), 0.35);
+    for (let i = 0; i < 46; i++) {
+      const y = 110 + ((i * 37) % 70), persp = (y - 100) / 80, fx = 0.15 + persp;
+      const x = ((((i * 97 - sc * fx) % 340) + 340) % 340) - 10;
+      ctx.fillStyle = i % 3 ? hi : lo; ctx.fillRect(Math.round(x), y, 2 + Math.round(persp * 6), 1);
+    }
+    band(layers.pads, PD.pads, 0.6);
+    this.drawLoons(ctx, L, dt, sc);
+
+    // the canoe
+    const bob = Math.round(Math.sin(t * 1.1) * 0.6 + Math.sin(t * 0.43 + 1) * 0.5);
+    const c = { x: 104, top: 141 + bob, len: 98 }, wl = c.top + 7;
+    ctx.fillStyle = rgba(S('#1c3324'), 0.4);
+    for (let i = 3; i < c.len - 3; i++) if (Math.sin(i * 0.7 + t * 3) < 0.6) ctx.fillRect(c.x + i, wl + 1 + (i % 3 === 0 ? 1 : 0), 1, 3 - (i % 2));
+    if (k > 0.05) {
+      // wake spreading back from the stern, and a curl of water at the bow
+      ctx.fillStyle = rgba(L.S('#e4ecf4'), 0.38 * Math.min(1, k));
+      const drift = Math.floor(sc) % 7;
+      for (let j = 1; j <= 8; j++) {
+        const sp = j * 2 + Math.round(Math.sin(t * 2 + j));
+        ctx.fillRect(c.x - j * 7 - drift + 6, wl + 1 - Math.floor(sp / 3), 4, 1);
+        ctx.fillRect(c.x - j * 7 - drift + 6, wl + 3 + Math.floor(sp / 2), 4, 1);
+      }
+      ctx.fillStyle = rgba(L.S('#eef4f8'), 0.6 * Math.min(1, k));
+      ctx.fillRect(c.x + c.len - 3, wl, 4, 1); ctx.fillRect(c.x + c.len, wl - 1, 2, 1);
+      if (Math.floor(t * 6) % 2) ctx.fillRect(c.x + c.len + 2, wl + 1, 2, 1);
+    }
+    canoeSide(ctx, S, c.x, c.top, c.len, 'inner');
+    duluthPack(ctx, S, c.x + Math.round(c.len * 0.5) - 6, c.top - 2);
+    // blue food barrel up in the bow
+    const bx = c.x + Math.round(c.len * 0.72), brl = S('#3a6ea8'), brlD = S('#28507e'), lid = S('#1e2a3a');
+    rect(ctx, bx, c.top - 10, 7, 9, brl); rect(ctx, bx + 5, c.top - 10, 2, 9, brlD); rect(ctx, bx - 1, c.top - 11, 9, 2, lid); px(ctx, bx + 1, c.top - 8, S('#6a9ad0'));
+    const A = { x: c.x + Math.round(c.len * 0.2) - 7, y: c.top - 18 }, rain = wet ? 'up' : null;
+    const feet = { near: [17, 22], far: [14, 22] };
+    if (st) {
+      drawPerson(ctx, S, A.x, A.y, { feet, hands: { near: st.H, far: st.G }, rain });
+    } else {
+      // resting: paddle across the gunwales, and a stretch now and then
+      const stretch = (t % 24) > 21;
+      drawPerson(ctx, S, A.x, A.y, { feet, hands: stretch ? { near: [10, -2], far: [5, -2] } : { near: [14, 15], far: [11, 15] }, rain });
+      const py = c.top - 3;
+      line(ctx, c.x + 2, py + 1, c.x + Math.round(c.len * 0.42), py - 1, S('#b8874e'));
+      line(ctx, c.x + Math.round(c.len * 0.42), py - 1, c.x + Math.round(c.len * 0.42) + 9, py - 2, S('#a0743e'), 2);
+      if (!stretch) for (const h of [[14, 15], [11, 15]]) rect(ctx, A.x + h[0], A.y + h[1], 2, 2, S(P.skin));
+    }
+    canoeSide(ctx, S, c.x, c.top, c.len, 'hull');
+    if (st) drawPaddleStroke(ctx, L, A, st, wl);
+
+    band(layers.near, PD.near, 1);
+    band(layers.front, PD.front, 1.6);
+    finishScene(ctx, layers, L, t, this.water);
+  },
+};
+
+// ---------- COOKING (overhead: looking straight down into the pan; break = eating) ----------// About 0.6 cm a pixel, so the frame is ~2 m of ground: the fire ring fills the middle and the
 // cook is a knee and two forearms reaching in from the bottom edge. In rain the fire is out and
 // the cooking moves under the tarp onto a stove on a flat rock; the cold ring sits off to the right.
 const CK = {

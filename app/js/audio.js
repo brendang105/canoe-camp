@@ -187,6 +187,7 @@ const Ambience = (() => {
         m.loons = 0.5; break;
       case 'fish': m.wind = 0.4; m.water = 0.55; m.loons = 1; break;
       case 'canoe': m.wind = 0.34; m.water = 0.7; m.loons = 1.6; m.paddle = s.phase === 'short'; break;
+      case 'paddle': m.wind = 0.42; m.water = 0.6; m.loons = 1.6; m.paddle = s.phase === 'focus' && s.running; break;
       case 'trail': m.wind = 0.55; m.water = 0.08; m.loons = 0.3; break;
       case 'cook':
         m.water = 0.06;
