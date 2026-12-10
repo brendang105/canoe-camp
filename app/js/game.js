@@ -24,7 +24,7 @@ const TASKS = {
 
 // ---------- settings ----------
 const SETTINGS_KEY = 'canoeCamp.settings.v1';
-const settings = Object.assign({ time: 'auto', weather: 'auto', chime: true, focusMin: 25, shortMin: 5, longMin: 15, cycle: 4, ambience: 0.6 },
+const settings = Object.assign({ time: 'auto', weather: 'auto', chime: true, focusMin: 25, shortMin: 5, longMin: 15, cycle: 4, ambience: 0.6, paddle: 1 },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
@@ -166,7 +166,7 @@ function chime() {
 setInterval(() => {
   const { scene, mode, hour } = currentScene();
   Ambience.update({ scene: scene.id, mode, phase: game.phase, running: game.running && !game.paused, hour: activeHour(hour),
-    wx: activeWeather(), vol: settings.ambience, clock: tSec, visible: !document.hidden });
+    wx: activeWeather(), vol: settings.ambience, paddleVol: settings.paddle, clock: tSec, visible: !document.hidden });
 }, 250);
 
 // ---------- lighting + layer cache ----------
@@ -277,6 +277,8 @@ const UI = {
     $('longVal').textContent = `${settings.longMin} min`;
     $('cycleVal').textContent = `${settings.cycle} session${settings.cycle === 1 ? '' : 's'}`;
     $('ambVal').textContent = settings.ambience > 0 ? `${Math.round(settings.ambience * 100)}%` : 'Off';
+    $('paddleVol').value = Math.round(settings.paddle * 100);
+    $('paddleVal').textContent = settings.paddle > 0 ? `${Math.round(settings.paddle * 100)}%` : 'Off';
   },
 };
 
@@ -349,6 +351,9 @@ function wireUI() {
   stepper('long', 'longMin', TIMER_STEPS.longMin);
   stepper('cycle', 'cycle', TIMER_STEPS.cycle);
   stepper('amb', 'ambience', VOL_STEPS);
+  // paddling volume: 100% is the normal level; a sample stroke plays when you let go
+  $('paddleVol').oninput = (e) => { settings.paddle = Number(e.target.value) / 100; saveSettings(); UI.sync(); };
+  $('paddleVol').onchange = () => Ambience.previewPaddle(settings.paddle);
   // a browser tab only lets audio start after a click or key press
   for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => Ambience.unlock());
   $('startBtn').onclick = Actions.start;

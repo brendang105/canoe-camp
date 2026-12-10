@@ -111,15 +111,15 @@ const Ambience = (() => {
     });
   }
   // One stroke whose splash lands at t (the blade's catch); falls back to the synthesized stroke.
-  function stroke(t, now) {
+  function stroke(t, now, out = bus.paddle) {
     const ready = strokes.filter(Boolean);
-    if (!ready.length) return paddle(t);
+    if (!ready.length) return paddle(t, out);
     const k = strokes[strokeIx % STROKE_FILES.length] || ready[0];
     strokeIx++;
     const s = ac.createBufferSource(); s.buffer = k.buf;
     s.playbackRate.value = 0.96 + R() * 0.08;              // a touch of variation each time round
     const g = gain(k.norm * PADDLE_REC);
-    chain(s, g, panner(0.2), bus.paddle);
+    chain(s, g, panner(0.2), out);
     const at = t - k.onset;
     if (at >= now) s.start(at); else s.start(now, now - at);
   }
@@ -204,20 +204,22 @@ const Ambience = (() => {
   }
   // A paddle stroke, kept soft and round: a low bubble as the blade goes in, a muffled push of water
   // (brown noise under a closing lowpass, so no hiss), then two quiet, low drips on the recovery.
-  function paddle(t) {
+  function paddle(t, out = bus.paddle) {
     const pan = 0.2 + (R() - 0.5) * 0.1;                  // our paddle is on the near, right-hand side
     const s = ac.createBufferSource(); s.buffer = brown;
     const f = filter('lowpass', 650, 0.9), g = gain(0);
     f.frequency.setValueAtTime(650, t); f.frequency.exponentialRampToValueAtTime(220, t + 0.9);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(PADDLE_BODY, t + 0.16); g.gain.setTargetAtTime(0.0001, t + 0.3, 0.22);
-    chain(s, f, g, panner(pan), bus.paddle); s.start(t, R() * (brown.duration - 2), 1.4);
-    tone(t + 0.02, [[0, 170 + R() * 30], [0.16, 340 + R() * 60]], PADDLE_BLOOP, bus.paddle, { pan, attack: 0.03, release: 0.1 });
+    chain(s, f, g, panner(pan), out); s.start(t, R() * (brown.duration - 2), 1.4);
+    tone(t + 0.02, [[0, 170 + R() * 30], [0.16, 340 + R() * 60]], PADDLE_BLOOP, out, { pan, attack: 0.03, release: 0.1 });
     for (let i = 0; i < 2; i++) {
       const at = t + 1.1 + i * 0.18 + R() * 0.06, p = 380 + R() * 160;
-      tone(at, [[0, p], [0.07, p * 1.5]], PADDLE_DRIP, bus.paddle, { pan, attack: 0.012, release: 0.05 });
+      tone(at, [[0, p], [0.07, p * 1.5]], PADDLE_DRIP, out, { pan, attack: 0.012, release: 0.05 });
     }
   }
   let PADDLE_BODY = 0.15, PADDLE_BLOOP = 0.05, PADDLE_DRIP = 0.03;   // brown noise runs hot; these sit the stroke just under the lake
+
+  const paddleVol = (s) => (s.paddleVol == null ? 1 : Math.max(0, s.paddleVol));
 
   // ---- what each place sounds like ----
   function mixFor(s) {
@@ -340,8 +342,15 @@ const Ambience = (() => {
       for (const k of ['wind', 'water', 'rain', 'tarp', 'fire', 'stove', 'sizzle', 'crickets']) bus[k].gain.setTargetAtTime(m[k], now, fade);
       bus.wind.gain.setTargetAtTime(m.wind * 0.8, now, fade);
       bus.birds.gain.setTargetAtTime(1, now, fade); bus.loons.gain.setTargetAtTime(1, now, fade); bus.owl.gain.setTargetAtTime(1, now, fade);
-      bus.paddle.gain.setTargetAtTime(m.paddle ? 1.5 : 0, now, 0.3);
+      bus.paddle.gain.setTargetAtTime(m.paddle ? 1.5 * paddleVol(state) : 0, now, 0.3);
       schedule(m, now);
+    },
+    // one stroke at the given paddling volume, so the Settings slider can be heard from camp
+    previewPaddle(v) {
+      if (!ac || level <= 0 || v <= 0) return;
+      const g = gain(1.5 * v); g.connect(master); g.connect(verb);
+      stroke(ac.currentTime + 0.1, ac.currentTime, g);
+      setTimeout(() => g.disconnect(), 4000);
     },
     // a browser tab needs a click before audio may start
     unlock() { if (ac && ac.state === 'suspended' && level > 0) ac.resume(); },

@@ -49,6 +49,9 @@ body:hover #titlebar { opacity: 1; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 1em; text-transform: uppercase; letter-spacing: .1em; font-size: .9rem; }
 .picker { display: flex; align-items: center; gap: .6em; }
 .picker > span { min-width: 11em; text-align: center; }
+#paddleVol { width: 11em; accent-color: #e8b04a; cursor: pointer; }
+#paddleVol + span { min-width: 4em; }
+#paddleVol:focus-visible { outline: 2px solid #e8b04a; outline-offset: 3px; }
 
 /* catch log: a small journal in the bottom-right corner of camp */
 #btnJournal { position: fixed; right: 2.2vw; bottom: 3.5vh; width: 2.8rem; height: 2.8rem; padding: .3em; cursor: pointer; opacity: .55;

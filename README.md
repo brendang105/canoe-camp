@@ -40,6 +40,7 @@ By default: focus 25 min → short break 5 min → … after 4 focus sessions �
 - **Weather:** Auto (rolled every 2 hours) or pick Clear, Haze, Overcast, Fog or Rain. In rain, the camp changes: a dark green tarp goes up between the red pine and the dead snag, the camper cooks on a canister stove underneath, and the fire is out and smoking.
 - **Timer:** focus length (5–90 min), short break (1–15 min), long break (5–60 min), and how many focus sessions come before the long break (1–8). A change takes effect from the next phase.
 - **Ambience:** volume from Off to 100% (default 60%). It keeps playing while the window is minimized.
+- **Paddling:** a slider for the paddle strokes alone, from Off to 200% (100% is the normal level). Letting go of it plays a sample stroke so you can hear the level.
 - **End chime:** on or off.
 
 ## Catch log
