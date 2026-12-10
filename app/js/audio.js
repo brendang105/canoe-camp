@@ -1,7 +1,8 @@
 'use strict';
 // Ambience, all synthesized with Web Audio (no recordings, so nothing to license):
 // wind in the pines, lake lapping, rain and drips on the tarp, campfire crackle, the canister
-// stove, frying, crickets, songbirds, loons, a barred owl and paddle strokes.
+// stove, frying, crickets, songbirds, loons and a barred owl. The one exception is the paddle: four
+// recorded strokes from EpicWizard's 'Water - Paddle Strokes' pack on Freesound (CC0), played in turn.
 // Ambience.update(state) runs a few times a second; each layer fades toward the mix for the
 // current scene, time of day and weather, and one-off sounds are scheduled a little ahead.
 
@@ -12,6 +13,10 @@ const Ambience = (() => {
   const R = Math.random;
   const expo = (mean) => -Math.log(1 - R()) * mean;
   let level = 0, paddleAt = 0, clockOffset = 0;
+  // recorded paddle strokes, played in this order; each is levelled to the same peak and lined up on its splash
+  const STROKE_FILES = ['paddle_med_013', 'paddle_med_014', 'paddle_med_007', 'paddle_med_010'];
+  const strokes = [];                    // { buf, onset (s), norm }
+  let strokeIx = 0, PADDLE_REC = 0.35;
 
   function noiseBuffer(sec, brownian) {
     const n = Math.floor(ac.sampleRate * sec), b = ac.createBuffer(2, n, ac.sampleRate);
@@ -81,9 +86,42 @@ const Ambience = (() => {
       crickets.push({ o, g, period: 0.48 + i * 0.09 + R() * 0.05, pulses: 3 + (i % 2) });
     }
     const t = ac.currentTime;
+    loadStrokes();
     for (const k of ['crackle', 'pop', 'drop', 'tap', 'pops', 'wave', 'gust', 'flutter', 'bird', 'loon', 'owl']) next[k] = t + R() * 2;
     next.bird = t + 3 + R() * 6; next.loon = t + 6 + R() * 20; next.owl = t + 40 + R() * 60;
     crickets.forEach((c) => (c.at = t + R()));
+  }
+
+  // XMLHttpRequest rather than fetch: it can read the app's own files when the page is opened from disk.
+  function loadStrokes() {
+    STROKE_FILES.forEach((name, i) => {
+      const x = new XMLHttpRequest();
+      x.open('GET', `sounds/${name}.mp3`); x.responseType = 'arraybuffer';
+      x.onload = () => {
+        if (!x.response || !x.response.byteLength) return;
+        ac.decodeAudioData(x.response).then((buf) => {
+          const d = buf.getChannelData(0);
+          let peak = 0; for (let j = 0; j < d.length; j++) peak = Math.max(peak, Math.abs(d[j]));
+          let on = 0; while (on < d.length && Math.abs(d[on]) < peak * 0.35) on++;
+          strokes[i] = { buf, onset: Math.max(0, on / buf.sampleRate - 0.04), norm: peak > 0 ? 0.5 / peak : 1 };
+        }).catch(() => console.warn('paddle stroke could not be decoded:', name));
+      };
+      x.onerror = () => console.warn('paddle stroke could not be loaded:', name);
+      x.send();
+    });
+  }
+  // One stroke whose splash lands at t (the blade's catch); falls back to the synthesized stroke.
+  function stroke(t, now) {
+    const ready = strokes.filter(Boolean);
+    if (!ready.length) return paddle(t);
+    const k = strokes[strokeIx % STROKE_FILES.length] || ready[0];
+    strokeIx++;
+    const s = ac.createBufferSource(); s.buffer = k.buf;
+    s.playbackRate.value = 0.96 + R() * 0.08;              // a touch of variation each time round
+    const g = gain(k.norm * PADDLE_REC);
+    chain(s, g, panner(0.2), bus.paddle);
+    const at = t - k.onset;
+    if (at >= now) s.start(at); else s.start(now, now - at);
   }
 
   // ---- one-off voices ----
@@ -164,14 +202,22 @@ const Ambience = (() => {
     [2.1, 2.42, 2.74].forEach((d) => hoot(t + d, 0.24, f));
     hoot(t + 3.1, 0.9, f * 1.05);
   }
-  function paddle(t) {                                    // the pull: a swish through the water, then drips off the blade
-    const s = ac.createBufferSource(); s.buffer = noise;
-    const f = filter('bandpass', 900, 0.9), g = gain(0);
-    f.frequency.setValueAtTime(950, t); f.frequency.linearRampToValueAtTime(420, t + 0.95);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.18); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
-    chain(s, f, g, bus.paddle); s.start(t, R() * 4, 1.1);
-    for (let i = 0; i < 3; i++) { const at = t + 1.08 + i * 0.13 + R() * 0.05, p = 700 + R() * 300; note(at, 0.03, p, p * 2, 0.18, bus.paddle); }
+  // A paddle stroke, kept soft and round: a low bubble as the blade goes in, a muffled push of water
+  // (brown noise under a closing lowpass, so no hiss), then two quiet, low drips on the recovery.
+  function paddle(t) {
+    const pan = 0.2 + (R() - 0.5) * 0.1;                  // our paddle is on the near, right-hand side
+    const s = ac.createBufferSource(); s.buffer = brown;
+    const f = filter('lowpass', 650, 0.9), g = gain(0);
+    f.frequency.setValueAtTime(650, t); f.frequency.exponentialRampToValueAtTime(220, t + 0.9);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(PADDLE_BODY, t + 0.16); g.gain.setTargetAtTime(0.0001, t + 0.3, 0.22);
+    chain(s, f, g, panner(pan), bus.paddle); s.start(t, R() * (brown.duration - 2), 1.4);
+    tone(t + 0.02, [[0, 170 + R() * 30], [0.16, 340 + R() * 60]], PADDLE_BLOOP, bus.paddle, { pan, attack: 0.03, release: 0.1 });
+    for (let i = 0; i < 2; i++) {
+      const at = t + 1.1 + i * 0.18 + R() * 0.06, p = 380 + R() * 160;
+      tone(at, [[0, p], [0.07, p * 1.5]], PADDLE_DRIP, bus.paddle, { pan, attack: 0.012, release: 0.05 });
+    }
   }
+  let PADDLE_BODY = 0.15, PADDLE_BLOOP = 0.05, PADDLE_DRIP = 0.03;   // brown noise runs hot; these sit the stroke just under the lake
 
   // ---- what each place sounds like ----
   function mixFor(s) {
@@ -266,8 +312,8 @@ const Ambience = (() => {
       next.owl = now + 60 + expo(60 / Math.max(0.2, m.owl || 0.2));
     }
     if (m.paddle) {
-      const T = now + clockOffset, catchAt = now + (1.8 - (T % 1.8));
-      if (catchAt - paddleAt > 1.2 && catchAt < ahead) { paddle(catchAt); paddleAt = catchAt; }
+      const T = now + clockOffset, catchAt = now + (STROKE.sec - (T % STROKE.sec));
+      if (catchAt - paddleAt > 1.2 && catchAt < ahead) { stroke(catchAt, now); paddleAt = catchAt; }
     }
   }
 
@@ -275,7 +321,10 @@ const Ambience = (() => {
     get ctx() { return ac; },
     get master() { return master; },          // for level checks in dev
     get buses() { return bus; },
-    play(name) { const v = { loonWail, loonTremolo, owl, sparrow, chickadee, vireo, thrush, paddle }[name]; if (v && ac) name === 'paddle' ? v(ac.currentTime + 0.05) : v(ac.currentTime + 0.05, 0.1, 0); },
+    tunePaddle(body, bloop, drip) { PADDLE_BODY = body; PADDLE_BLOOP = bloop; PADDLE_DRIP = drip; },   // dev: level matching
+    play(name) { if (!ac) return; const t = ac.currentTime + 0.05; if (name === 'paddle') return stroke(t + 1, ac.currentTime); const v = { loonWail, loonTremolo, owl, sparrow, chickadee, vireo, thrush }[name]; if (v) v(t, 0.1, 0); },
+    get strokes() { return strokes.map((k) => k && { dur: +k.buf.duration.toFixed(2), onset: +k.onset.toFixed(2), norm: +k.norm.toFixed(2) }); },
+    set paddleLevel(v) { PADDLE_REC = v; },        // dev: level matching
     // state: { scene, mode, phase, running, hour, wx, vol (0..1), clock (the render clock, seconds), visible }
     update(state) {
       if (!ac) { if (state.vol <= 0) return; try { init(); } catch (_) { return; } }

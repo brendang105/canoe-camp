@@ -883,6 +883,9 @@ const TrailScene = {
   },
 };
 
+// Paddle stroke timing, shared with the paddle sound in audio.js: the blade goes in at t % sec == 0.
+const STROKE = { sec: 2.1, move: 1.8, holdAt: 0.8 };   // at 0.8 the blade is up, clear of the water
+
 // ---------- CANOE FISHING (out on the lake; break = paddling back to camp) ----------
 // The near-side paddle for a stroke pose from CanoeScene.stroke(); the blade under the waterline shows faintly.
 function drawPaddleStroke(ctx, L, A, st, wl) {
@@ -1059,7 +1062,9 @@ const CanoeScene = {
 
   // Near-side paddle stroke; returns the hand targets (local to the sprite) for drawPerson.
   stroke(t) {
-    const p = (t / 1.8) % 1;
+    // 1.8 s of motion, then a short hold near the end of the recovery (blade just clear of the water) before the catch
+    const u = t % STROKE.sec, hold = STROKE.sec - STROKE.move, h0 = STROKE.holdAt * STROKE.move;
+    const p = u < h0 ? u / STROKE.move : u < h0 + hold ? STROKE.holdAt : (u - hold) / STROKE.move;
     let B, G;
     if (p < 0.55) { const k = p / 0.55; B = [26 - 21 * k, 33]; G = [15 - 3 * k, 6]; }
     else { const k = (p - 0.55) / 0.45; B = [5 + 21 * k, 33 - 10 * Math.sin(Math.PI * k) - (k < 0.15 ? k * 30 : 0)]; G = [12 + 3 * k, 6 + Math.sin(Math.PI * k)]; }
