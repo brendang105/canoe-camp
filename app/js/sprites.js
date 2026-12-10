@@ -697,11 +697,11 @@ function foregroundPlants(ctx, L, rnd, x0, x1, opt = {}) {
   const S = L.S;
   const dk = (hex, k) => mixHex(S(hex), '#090b12', k);
   const cols = [dk(P.grassD, 0.72), dk(P.bush, 0.66), dk(P.fern, 0.7)];
-  for (let i = 0; i < (opt.leaves || 14); i++) {
+  for (let i = 0; i < (opt.leaves ?? 14); i++) {
     const x = x0 + rnd() * (x1 - x0), y = H + 2 - rnd() * (opt.rise || 10);
     leaf(ctx, cols[i % 3], x, y, 10 + rnd() * 14, 2 + rnd() * 2.5, -Math.PI / 2 + (rnd() - 0.5) * 1.8);
   }
-  for (let i = 0; i < (opt.cattails || 4); i++) {
+  for (let i = 0; i < (opt.cattails ?? 4); i++) {
     const x = x0 + rnd() * (x1 - x0), h = 22 + rnd() * 18;
     line(ctx, x, H, x + (rnd() - 0.5) * 4, H - h, cols[0]);
     rect(ctx, x - 1, H - h - 5, 2, 6, dk(P2.cattail, 0.6));

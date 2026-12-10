@@ -1,7 +1,8 @@
 'use strict';
 // Ambience, all synthesized with Web Audio (no recordings, so nothing to license):
 // wind in the pines, lake lapping, rain and drips on the tarp, campfire crackle, the canister
-// stove, frying, crickets, songbirds, loons and a barred owl. The one exception is the paddle: four
+// stove, frying, crickets, songbirds, loons, a barred owl, waterfalls, footsteps on the portage, the yoke
+// creaking, green frogs and a beaver's tail slap. The one exception is the paddle: four
 // recorded strokes from EpicWizard's 'Water - Paddle Strokes' pack on Freesound (CC0), played in turn.
 // Ambience.update(state) runs a few times a second; each layer fades toward the mix for the
 // current scene, time of day and weather, and one-off sounds are scheduled a little ahead.
@@ -12,7 +13,7 @@ const Ambience = (() => {
   const next = {};                       // when each kind of event is due (audio clock)
   const R = Math.random;
   const expo = (mean) => -Math.log(1 - R()) * mean;
-  let level = 0, paddleAt = 0, clockOffset = 0;
+  let level = 0, paddleAt = 0, clockOffset = 0, stepAt = 0, lastSlap = 0;
   // recorded paddle strokes, played in this order; each is levelled to the same peak and lined up on its splash
   const STROKE_FILES = ['paddle_med_013', 'paddle_med_014', 'paddle_med_007', 'paddle_med_010'];
   const strokes = [];                    // { buf, onset (s), norm }
@@ -58,8 +59,12 @@ const Ambience = (() => {
     chain(verb, gain(0.55), master);
     noise = noiseBuffer(6, false);
     brown = noiseBuffer(8, true);
-    for (const k of ['wind', 'water', 'rain', 'tarp', 'fire', 'stove', 'sizzle', 'crickets', 'birds', 'loons', 'owl', 'paddle']) { bus[k] = gain(0); bus[k].connect(master); }
-    for (const k of ['birds', 'loons', 'owl', 'paddle']) bus[k].connect(verb);       // these carry across the lake
+    for (const k of ['wind', 'water', 'rain', 'tarp', 'fire', 'stove', 'sizzle', 'crickets', 'birds', 'loons', 'owl', 'paddle', 'falls', 'steps', 'frogs']) { bus[k] = gain(0); bus[k].connect(master); }
+    for (const k of ['birds', 'loons', 'owl', 'paddle', 'frogs']) bus[k].connect(verb);
+    // falls: a deep roar under a hiss of spray, swelling a little now and then
+    env.falls = gain(0.8);
+    chain(loopSource(brown), filter('lowpass', 750), gain(1.1), env.falls, bus.falls);
+    chain(loopSource(noise), filter('bandpass', 2100, 0.5), gain(0.5), env.falls);       // these carry across the lake
     // wind: a low roar plus the hiss of needles, both gusting
     env.wind = gain(0.6); filt.wind = filter('lowpass', 500);
     chain(loopSource(brown), filt.wind, env.wind, bus.wind);
@@ -87,7 +92,7 @@ const Ambience = (() => {
     }
     const t = ac.currentTime;
     loadStrokes();
-    for (const k of ['crackle', 'pop', 'drop', 'tap', 'pops', 'wave', 'gust', 'flutter', 'bird', 'loon', 'owl']) next[k] = t + R() * 2;
+    for (const k of ['crackle', 'pop', 'drop', 'tap', 'pops', 'wave', 'gust', 'flutter', 'bird', 'loon', 'owl', 'surge', 'creak', 'frog']) next[k] = t + R() * 2;
     next.bird = t + 3 + R() * 6; next.loon = t + 6 + R() * 20; next.owl = t + 40 + R() * 60;
     crickets.forEach((c) => (c.at = t + R()));
   }
@@ -221,14 +226,58 @@ const Ambience = (() => {
 
   const paddleVol = (s) => (s.paddleVol == null ? 1 : Math.max(0, s.paddleVol));
 
+  // ---- portage voices ----
+  // a footfall: soft crunch of duff and needles, a root's knock, or a hollow plank on the boardwalk
+  function footstep(t, surface, heavy) {
+    const pan = (R() - 0.5) * 0.3;
+    if (surface === 'boards') {
+      burst(t, 0.06, 0.35 + R() * 0.15, 'bandpass', 520 + R() * 120, 3, bus.steps, pan);
+      tone(t, [[0, 230 + R() * 30], [0.05, 200]], 0.05, bus.steps, { pan, attack: 0.004, release: 0.04 });
+    } else {
+      burst(t, 0.08 + R() * 0.04, (heavy ? 0.3 : 0.22) + R() * 0.1, 'bandpass', 1300 + R() * 900, 0.8, bus.steps, pan);
+      burst(t + 0.02, 0.05, 0.12, 'bandpass', 3200 + R() * 1500, 1.2, bus.steps, pan);          // needles
+      if (surface === 'roots' && R() < 0.25) burst(t + 0.03, 0.03, 0.25, 'bandpass', 700, 4, bus.steps, pan);
+    }
+  }
+  // the yoke and gunwales creaking under the canoe's weight
+  function creak(t) {
+    const o = ac.createOscillator(); o.type = 'sawtooth';
+    const f0 = 110 + R() * 50;
+    o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * (0.85 + R() * 0.3), t + 0.35);
+    const g = gain(0); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.06, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    chain(o, filter('bandpass', 1100 + R() * 400, 4), g, panner(0.1), bus.steps);
+    o.start(t); o.stop(t + 0.45);
+  }
+  // green frog: a loose banjo-string "gunk"
+  function frog(t, pan) {
+    for (let i = 0; i < (R() < 0.3 ? 2 : 1); i++) {
+      const at = t + i * 0.35, f = 310 + R() * 60;
+      for (const [m, a] of [[1, 0.09], [2, 0.05], [3, 0.03]]) {
+        const o = ac.createOscillator(); o.type = 'triangle';
+        o.frequency.setValueAtTime(f * m * 1.06, at); o.frequency.exponentialRampToValueAtTime(f * m, at + 0.05);
+        const g = gain(0); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(a, at + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+        chain(o, g, panner(pan), bus.frogs); o.start(at); o.stop(at + 0.25);
+      }
+    }
+  }
+  // a beaver's tail slap: a sharp smack and a splash, echoing off the shore
+  function beaverSlap(t) {
+    burst(t, 0.05, 0.9, 'lowpass', 1400, 0.7, bus.frogs, -0.3);
+    burst(t + 0.01, 0.5, 0.35, 'bandpass', 1800, 0.6, bus.frogs, -0.3);
+  }
+
   // ---- what each place sounds like ----
   function mixFor(s) {
     const h = s.hour;
     const tod = h >= 22 || h < 4.8 ? 'night' : h < 7.5 ? 'dawn' : h < 18.5 ? 'day' : h < 20.5 ? 'golden' : 'dusk';
     const rain = s.wx === 'rain', fog = s.wx === 'fog';
-    const m = { wind: 0.35, water: 0.15, rain: 0, tarp: 0, fire: 0, crackle: 0, stove: 0, sizzle: 0, crickets: 0, birds: 0, loons: 0, owl: 0, paddle: false };
+    const m = { wind: 0.35, water: 0.15, rain: 0, tarp: 0, fire: 0, crackle: 0, stove: 0, sizzle: 0, crickets: 0, birds: 0, loons: 0, owl: 0, paddle: false, falls: 0, steps: 0, frogs: 0 };
+    const x = s.extra || {};
+    const place = (s.scene || '').split('-')[0];
     const cooking = s.scene === 'cook' && s.phase === 'focus' && s.running;
-    switch (s.scene) {
+    switch (place) {
+      case 'portage': m.wind = 0.42; m.water = 0.03; m.loons = 0.15; m.falls = (x.falls || 0) * 0.75; m.frogs = x.bog ? 3 : 0; break;
+      case 'landing': m.wind = 0.3; m.water = x.falls ? 0.25 : 0.4; m.loons = x.falls ? 0.3 : 1.2; m.falls = (x.falls || 0) * 0.85; m.frogs = x.bog ? 4 : 0; break;
       case 'camp':
         if (s.mode === 'sleep') { m.wind = 0.28; m.water = 0.12; m.fire = 0.12; m.crackle = rain ? 0 : 1.2; }
         else { m.water = 0.18; m.fire = 0.4; m.crackle = 5; if (rain) m.stove = 0.22; }
@@ -249,7 +298,10 @@ const Ambience = (() => {
       m.rain = sheltered ? 0.5 : 0.8; m.tarp = sheltered ? 0.55 : 0; m.wind += 0.1; m.loons *= 0.3;
     }
     if (fog) { m.wind *= 0.45; m.loons *= 1.5; }
-    const birdRate = { night: 0, dawn: 9, day: 4, golden: 2, dusk: 0.6 }[tod] * (s.scene === 'trail' ? 1.6 : s.scene === 'cook' ? 0.6 : 1);
+    const birdRate = { night: 0, dawn: 9, day: 4, golden: 2, dusk: 0.6 }[tod] * (s.scene === 'trail' || place === 'portage' ? 1.6 : s.scene === 'cook' ? 0.6 : 1);
+    if (rain) m.frogs *= 0.5;
+    m.steps = x.steps || 0; m.creak = !!x.creak; m.surface = x.bog ? 'boards' : s.scene === 'portage-pipestone' ? 'roots' : 'duff';
+    m.walkOff = x.walkOff || 0; m.slap = x.slap || 0;
     m.birds = rain ? 0 : birdRate;
     m.tod = tod;
     m.crickets = !rain && (tod === 'night' || tod === 'dusk') ? (tod === 'night' ? 0.16 : 0.09) : 0;
@@ -313,6 +365,16 @@ const Ambience = (() => {
       if (m.owl > 0) owl(now + 0.1, 0.07, (R() - 0.5) * 1.4);
       next.owl = now + 60 + expo(60 / Math.max(0.2, m.owl || 0.2));
     }
+    // falls: slow surges in the roar
+    while (next.surge < ahead) { env.falls.gain.setTargetAtTime(0.7 + R() * 0.3, next.surge, 0.8); next.surge += 1.5 + R() * 2.5; }
+    // footsteps on the beat of the walk: two footfalls per stride, in time with the legs on screen
+    if (m.steps > 0) {
+      const half = m.steps / 2, W = now + clockOffset - m.walkOff, at = now + (half - (W % half));
+      if (at - stepAt > half * 0.6 && at < ahead) { footstep(at, m.surface, m.creak); stepAt = at; }
+      if (m.creak && now > next.creak) { creak(now + 0.1 + R() * 0.3); next.creak = now + 4 + R() * 6; }
+    }
+    if (m.frogs > 0 && now > next.frog) { frog(now + 0.1, (R() - 0.5) * 1.4); next.frog = now + expo(60 / m.frogs); }
+    if (m.slap && m.slap !== lastSlap) { lastSlap = m.slap; beaverSlap(now + 0.05); }
     if (m.paddle) {
       const T = now + clockOffset, catchAt = now + (STROKE.sec - (T % STROKE.sec));
       if (catchAt - paddleAt > 1.2 && catchAt < ahead) { stroke(catchAt, now); paddleAt = catchAt; }
@@ -327,7 +389,8 @@ const Ambience = (() => {
     play(name) { if (!ac) return; const t = ac.currentTime + 0.05; if (name === 'paddle') return stroke(t + 1, ac.currentTime); const v = { loonWail, loonTremolo, owl, sparrow, chickadee, vireo, thrush }[name]; if (v) v(t, 0.1, 0); },
     get strokes() { return strokes.map((k) => k && { dur: +k.buf.duration.toFixed(2), onset: +k.onset.toFixed(2), norm: +k.norm.toFixed(2) }); },
     set paddleLevel(v) { PADDLE_REC = v; },        // dev: level matching
-    // state: { scene, mode, phase, running, hour, wx, vol (0..1), clock (the render clock, seconds), visible }
+    // state: { scene, mode, phase, running, hour, wx, vol (0..1), clock (the render clock, seconds), visible,
+    //          extra: what the scene asks for (portage: falls nearness, footstep cycle, creak, bog, beaver slap) }
     update(state) {
       if (!ac) { if (state.vol <= 0) return; try { init(); } catch (_) { return; } }
       if (state.vol <= 0) { if (ac.state === 'running' && level === 0) ac.suspend(); }
@@ -343,6 +406,9 @@ const Ambience = (() => {
       bus.wind.gain.setTargetAtTime(m.wind * 0.8, now, fade);
       bus.birds.gain.setTargetAtTime(1, now, fade); bus.loons.gain.setTargetAtTime(1, now, fade); bus.owl.gain.setTargetAtTime(1, now, fade);
       bus.paddle.gain.setTargetAtTime(m.paddle ? 1.5 * paddleVol(state) : 0, now, 0.3);
+      bus.falls.gain.setTargetAtTime(m.falls, now, 1.5);
+      bus.steps.gain.setTargetAtTime(m.steps > 0 ? 1 : 0, now, 0.2);
+      bus.frogs.gain.setTargetAtTime(m.frogs > 0 || m.slap ? 1 : 0, now, fade);
       schedule(m, now);
     },
     // one stroke at the given paddling volume, so the Settings slider can be heard from camp

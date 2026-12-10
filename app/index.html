@@ -35,6 +35,38 @@
     </svg>
   </button>
 
+  <button id="btnMap" title="Trip map (T)" aria-label="Trip map">
+    <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <rect x="1" y="3" width="14" height="11" fill="#120b07"/>
+      <rect x="2" y="3" width="4" height="10" fill="#e8d8b0"/>
+      <rect x="6" y="4" width="4" height="10" fill="#c9b082"/>
+      <rect x="10" y="3" width="4" height="10" fill="#e8d8b0"/>
+      <rect x="3" y="5" width="2" height="4" fill="#86aab2"/>
+      <rect x="4" y="9" width="3" height="2" fill="#86aab2"/>
+      <rect x="7" y="6" width="2" height="2" fill="#86aab2"/>
+      <rect x="11" y="5" width="2" height="5" fill="#86aab2"/>
+      <rect x="5" y="7" width="1" height="1" fill="#a8322a"/>
+      <rect x="7" y="9" width="1" height="1" fill="#a8322a"/>
+      <rect x="9" y="8" width="1" height="1" fill="#a8322a"/>
+      <rect x="11" y="10" width="2" height="2" fill="#a8322a"/>
+    </svg>
+  </button>
+
+  <section id="mapPanel" class="panel" hidden>
+    <h2>Trip map</h2>
+    <div class="mapbody">
+      <div>
+        <canvas id="mapCanvas" width="240" height="150" role="img" aria-label="Map of the trip from Fall Lake to Jackfish Bay" aria-describedby="mapStatus"></canvas>
+        <p id="mapStatus" class="jstats"></p>
+      </div>
+      <ol id="mapLegs" class="legs" aria-label="Legs of the trip"></ol>
+    </div>
+    <div class="maprow">
+      <button id="btnNewTrip" class="btn small" hidden>Start a new trip</button>
+      <button class="btn small" data-close>Back to camp</button>
+    </div>
+  </section>
+
   <section id="journalPanel" class="panel" hidden>
     <h2>Catch log</h2>
     <p id="journalStats" class="jstats"></p>
@@ -81,6 +113,9 @@
   <script src="js/lighting.js"></script>
   <script src="js/sprites.js"></script>
   <script src="js/scenes.js"></script>
+  <script src="js/trip.js"></script>
+  <script src="js/portage.js"></script>
+  <script src="js/map.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/game.js"></script>
 </body>
