@@ -94,6 +94,16 @@ function startPhase(p) {
   game.endAt = Date.now() + (game.remain * 1000) / SPEED;
   if (p === 'short') TrailScene.scroll = 0;
   if (p === 'focus' && TASKS[game.task] && TASKS[game.task].cooks) game.dish = cooler.length ? cooler[cooler.length - 1] : null;
+  // across the portage already: the next focus is loading up and paddling on
+  if (p === 'focus' && TASKS[game.task] && TASKS[game.task].portages && acrossPortage()) paddleOn();
+  UI.sync();
+}
+
+// The portage is behind you and the canoe is in the water: nothing left to carry.
+const acrossPortage = () => !Trip.carry() && !!Trip.seg && Trip.seg.type === 'water';
+function paddleOn() {
+  game.task = 'paddling';
+  Trip.events.push({ text: `Loaded up. Paddling on ${Trip.seg.lake}`, at: Date.now() });
   UI.sync();
 }
 
@@ -131,6 +141,8 @@ const Actions = {
     UI.sync();
   },
   skip() { if (game.running) phaseDone(); },
+  // at the put-in: carry on as paddling without losing the session
+  paddleOn() { if (game.screen === 'task' && TASKS[game.task].portages && acrossPortage()) paddleOn(); },
   home() { game.screen = 'home'; game.running = false; game.paused = false; game.phase = 'ready'; game.count = 0; UI.sync(); },
 };
 
@@ -147,7 +159,10 @@ setInterval(() => {
     Trip.paddle(d);
     if (Math.floor(journal.km * 10) !== Math.floor((journal.km - d) * 10)) saveJournal();   // every 100 m
   }
-  if (game.phase === 'focus' && TASKS[game.task].portages) Trip.portage(real / 3600);
+  if (game.phase === 'focus' && TASKS[game.task].portages && Trip.carry()) {
+    Trip.portage(real / 3600);
+    if (!Trip.carry()) UI.sync();                                   // just got across: offer "Paddle on"
+  }
   game.remain = Math.max(0, ((game.endAt - Date.now()) * SPEED) / 1000);
   if (game.remain <= 0) phaseDone();
 }, 250);
@@ -212,7 +227,7 @@ function drawHUD(ctx, L, t) {
   const cream = '#f3ead6', dim = 'rgba(243,234,214,0.75)';
   if (game.screen === 'home') {
     const label = (settings.time === 'auto' ? '' : TIME_LABELS[settings.time] + ' · ') + WEATHER[activeWeather()].label;
-    drawText(ctx, 'Camp · ' + Trip.stop.name, 6, 6, cream);
+    drawText(ctx, tripWhere().text, 6, 6, cream);
     drawNotice(ctx, cream);
     drawText(ctx, label, 6, 13, dim);
     return;
@@ -249,7 +264,20 @@ function portageWhere() {
   const c = Trip.carry();
   if (c) return `${c.label} · ${c.rodsLeft} rods`;
   const p = Trip.putIn;
-  return p ? (p.falls ? `below ${p.short}` : `on ${ROUTE[Trip.index].lake}`) : 'no portage here';
+  return p ? (p.falls ? `below ${p.short}` : `on ${ROUTE[Trip.index].lake}`) + ' · across!' : 'no portage here';
+}
+// where you are on the trip, for the camp screen: at a campsite, or somewhere between
+function tripWhere() {
+  const s = Trip.seg, done = Trip.state.done, prev = ROUTE[Trip.index - 1];
+  if (!s) return { camp: true, text: `Camp · ${Trip.stop.name}` };
+  const p = Trip.putIn;
+  if (p) return { camp: false, text: p.falls ? `Below ${p.short} · paddle on` : `On ${s.lake} · paddle on` };
+  if (s.type === 'portage') {
+    const c = Trip.carry();
+    return { camp: false, text: c.index === 0 && c.frac < 0.01 ? `At the ${s.short} landing` : `${s.short} portage · ${c.label.toLowerCase()} next` };
+  }
+  if (done < 0.05 && (Trip.index === 0 || (prev && prev.arrive != null))) return { camp: true, text: `Camp · ${Trip.stop.name}` };
+  return { camp: false, text: `${s.lake} · ${(s.km - done).toFixed(1)} km to ${s.arrive != null ? 'camp' : s.to.replace('the ', '')}` };
 }
 function portageRest() {
   const p = Trip.putIn, c = Trip.carry();
@@ -314,6 +342,7 @@ const UI = {
     $('pauseBtn').textContent = game.paused ? 'Resume' : 'Pause';
     $('pauseBtn').disabled = !game.running;
     $('skipBtn').disabled = !game.running;
+    $('paddleOnBtn').hidden = home || !TASKS[game.task] || !TASKS[game.task].portages || !acrossPortage();
     $('timeVal').textContent = TIME_LABELS[settings.time];
     $('weatherVal').textContent = WEATHER_LABELS[settings.weather] + (settings.weather === 'auto' ? ` (${WEATHER[activeWeather()].label})` : '');
     $('chimeVal').textContent = settings.chime ? 'On' : 'Off';
@@ -341,7 +370,7 @@ function buildTaskList() {
     if (t.portages) {
       const p = Trip.portageHere, s = Trip.seg;
       if (Trip.carry()) note = `Now: ${Trip.seg.name}, ${Trip.seg.rods} rods.`;
-      else if (p) note = `Across the ${p.name}; rest at the put-in.`;
+      else if (p) { off = true; note = `You're across the ${p.name}. Paddle on to ${Trip.seg.lake}.`; }
       else { off = true; note = !s ? 'Trip complete; no portages left.' : `Paddle to the next portage first: ${(s.km - Trip.state.done).toFixed(1)} km to ${s.arrive != null ? 'camp on ' + STOPS[s.arrive].name : s.to}.`; }
     }
     li.append(el('span', 'task-name', t.name), el('span', 'task-blurb', t.blurb));
@@ -450,6 +479,7 @@ function wireUI() {
   $('pauseBtn').onclick = Actions.togglePause;
   $('skipBtn').onclick = Actions.skip;
   $('campBtn').onclick = Actions.home;
+  $('paddleOnBtn').onclick = Actions.paddleOn;
   $('btnMini').onclick = () => Desk.toggleMini();
   $('btnMin').onclick = () => Desk.minimize();
   $('btnClose').onclick = () => Desk.close();
