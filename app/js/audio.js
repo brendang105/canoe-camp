@@ -305,7 +305,7 @@ const Ambience = (() => {
     m.walkOff = x.walkOff || 0; m.slap = x.slap || 0;
     m.birds = rain ? 0 : birdRate;
     m.tod = tod;
-    m.crickets = !rain && (tod === 'night' || tod === 'dusk') ? (tod === 'night' ? 0.16 : 0.09) : 0;
+    m.crickets = !rain && (tod === 'night' || tod === 'dusk') ? (tod === 'night' ? 0.1 : 0.055) : 0;
     m.loons *= { night: 1.3, dawn: 1.5, day: 0.7, golden: 1.2, dusk: 2 }[tod];
     m.owl = !rain && tod === 'night' ? 0.35 : 0;
     return m;
