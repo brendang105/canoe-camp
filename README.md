@@ -12,6 +12,16 @@ Dev shortcut: `$env:FT_SPEED=60; npm start` makes a 25 min focus last 25 s (for 
 
 Browser preview (no desktop window): `npm run serve`, then open http://localhost:5178.
 
+Testing the camps: `npm run camps` (or http://localhost:5178/?test=1 in the browser preview) lets you click any camp on the trip map, or its line in the list of legs, to look at that stop: its camp, its tasks and their scenes. The label at the top left says "Test preview". Click the camp again, or the one you're really at, to go back. Your trip doesn't change.
+
+## Share it
+
+```powershell
+npm run dist
+```
+
+This builds `dist/CanoeCamp-0.1.0-portable.exe` (about 105 MB, 64-bit Windows), a single file that runs without installing. Each person's trip and catch log are saved on their own computer. The .exe isn't code-signed, so the first time it runs Windows shows "Windows protected your PC": click **More info**, then **Run anyway**. The build leaves out the mockups and docs. The icon is `build/icon.png`, drawn by `npx electron tools/make-icon.js`.
+
 ## Controls
 
 | Key / button | What it does |
@@ -28,18 +38,21 @@ Browser preview (no desktop window): `npm run serve`, then open http://localhost
 
 Pick a task from **Tasks** at camp:
 
-- **Shore fishing:** cast from the granite point; the break is the walk back along the trail with your catch.
+- **Shore fishing:** cast from the granite point; the break is the walk back along the trail with your catch. (Not at Newton Lake, where the hammock takes its place.)
+- **Hammock reading** (Newton Lake only): lie back in the hammock between two red pines and read, with the hammock swaying and a page turning now and then; a chickadee works along a limb and the osprey circles. The break is a nap, book on your chest. In rain a tarp goes up over the hammock, pitched low behind and high in front so you can still see in.
 - **Canoe fishing:** out on the lake off the campsite point, with a pair of loons that swim and dive; the break is paddling back toward camp, catch on a stringer.
 - **Cooking:** an overhead close-up looking down into the cast-iron pan on the fire-ring grate, with the cook's forearms reaching in. Your most recent catch from either fishing task fries shore-lunch style over potatoes and onions, browning through the session, and the spatula flips a fillet now and then (with no fish in the cooler, it's just potatoes and onions, stirred). In rain, the fire is out: cooking moves under the tarp to a stove on a flat rock, and the cold ring sits in the rain past the drip line. The break is eating off an enamel plate, with coffee.
 - **Paddling:** travelling down the lake. The canoe holds its place while the lake slides past in layers (far treeline, islands, lily pads, near water, and now and then a reed bed or a granite hump close by), with a wake behind and a pair of loons out on the water that swim, dive and come up somewhere else (once you paddle past them, another pair turns up ahead). The paddler only paddles while the focus timer runs: pause and the canoe glides to a stop. The break is drifting, paddle across the gunwales, with a stretch now and then. The HUD shows how far it is to the next portage or campsite, and paddling moves you along the trip (see below). At a portage landing, paddling no longer moves you on: portage across first.
-- **Portaging:** carrying over the portage double-portage style: the canoe across on your shoulders, a walk back for the rest, then the packs across (a Duluth pack on your back and a smaller one on your chest). Loaded you walk about 2.5 km/h and empty about 4, so an 80-rod portage takes close to one 25-minute focus. Each portage has its own trail: granite and red pines at Newton Falls (with the rapids showing between the trunks as you near the falls), cedar roots, moss and log steps at Pipestone Falls, and a boardwalk through black spruce bog past a beaver pond on the swamp portage. The break is a rest on the trail, sitting on the pack with a drink of water. Once you're across, both focus and break are at the put-in: below the wide ledges of Newton Falls, the narrow chute of Pipestone Falls, or the end of the boardwalk on Jackfish Bay, where a beaver crosses now and then. Portaging is only offered when you're at a portage; otherwise the task card says how far you have to paddle. Once you're across, **Paddle on** (in the bar at the bottom) switches the session to Paddling without restarting the timer, and the next focus carries on as Paddling by itself. Until the campsite scenes for each stop are in, camp looks the same everywhere, but its top-left label says where you are on the trip (for example "Below Newton Falls" or "Newton Lake · 1.2 km to camp").
+- **Portaging:** carrying over the portage double-portage style: the canoe across on your shoulders, a walk back for the rest, then the packs across (a Duluth pack on your back and a smaller one on your chest). Loaded you walk about 2.5 km/h and empty about 4, so an 80-rod portage takes close to one 25-minute focus. Each portage has its own trail: granite and red pines at Newton Falls (with the rapids showing between the trunks as you near the falls), cedar roots, moss and log steps at Pipestone Falls, and a boardwalk through black spruce bog past a beaver pond on the swamp portage. The break is a rest on the trail, sitting on the pack with a drink of water. Once you're across, both focus and break are at the put-in: below the wide ledges of Newton Falls, the narrow chute of Pipestone Falls, or the end of the boardwalk on Jackfish Bay, where a beaver crosses now and then. Portaging is only offered when you're at a portage; otherwise the task card says how far you have to paddle. Once you're across, **Paddle on** (in the bar at the bottom) switches the session to Paddling without restarting the timer, and the next focus carries on as Paddling by itself. Camp is the one you last made: Fall Lake's island until you reach the Newton Lake campsite, then Newton's pine flat (Pipestone Bay and Jackfish Bay still use Fall Lake's scenes for now). The top-left label says where you are on the trip (for example "Below Newton Falls" or "Newton Lake · 1.2 km to camp").
+
+At Newton Lake the tasks have their own scenes: canoe fishing drifts the narrows below the falls, with jack pines on a granite shore, the falls' mist beyond it, and camp on the point; cooking is on the pine flat's dirt-and-needle floor, by a red pine's roots.
 
 By default: focus 25 min → short break 5 min → … after 4 focus sessions → long break 15 min (night at camp, asleep in the tent). All four are adjustable in Settings.
 
 ## Settings
 
 - **Time of day:** Auto follows your clock, or pick Dawn, Day, Golden hour, Dusk or Night.
-- **Weather:** Auto (rolled every 2 hours) or pick Clear, Haze, Overcast, Fog or Rain. In rain, the camp changes: a dark green tarp goes up between the red pine and the dead snag, the camper cooks on a canister stove underneath, and the fire is out and smoking.
+- **Weather:** Auto (rolled every 2 hours) or pick Clear, Haze, Overcast, Fog or Rain. In rain, the camp changes: a dark green tarp goes up between the red pine and the dead snag, the camper cooks on a canister stove underneath, and the fire is out and smoking. At Newton Lake the tarp is an A-frame between the two near red pines, over the log seat and the hammock.
 - **Timer:** focus length (5–90 min), short break (1–15 min), long break (5–60 min), and how many focus sessions come before the long break (1–8). A change takes effect from the next phase.
 - **Ambience:** volume from Off to 100% (default 60%). It keeps playing while the window is minimized.
 - **Paddling:** a slider for the paddle strokes alone, from Off to 200% (100% is the normal level). Letting go of it plays a sample stroke so you can hear the level.
@@ -55,17 +68,75 @@ The trip follows a real route in the Boundary Waters, downstream all the way: Fa
 
 The folded map in the top-right corner at camp (or T) opens the trip map: a hand-drawn chart of the route with your canoe on it (or you, walking a portage), the campsites, the falls and the portage lengths, plus a list of the legs. Hover a leg in the list to light it up on the map. When the trip is done, "Start a new trip" sends you back to Fall Lake.
 
+## Campsite ideas
+
+Mockups for the camps, drawn with the game's own painters. Newton Lake B, the pine flat, is now in the game (with a dirt-and-needle floor, more red pines, the canoe turned over on logs, a food hang and the rain tarps); the others are still mockups. Next up: Pipestone Bay gets the ledge camp (Newton A, moved), and Jackfish Bay gets the marsh-edge camp (A).
+
+![The trip map](docs/campsites/trip-map.png)
+
+To see them animated, run `npm run serve` and open http://localhost:5178/mockups/campsites.html. Click a tent on the map to show that stop's camps, and use the Time and Weather menus to see them in any light. `npx electron tools/snap-campsites.js` redoes the pictures below.
+
+### Fall Lake: the island camp (in the game now)
+
+![Fall Lake island camp](docs/campsites/fall-island.png)
+
+The red pine island the game starts at, for comparison.
+
+### Newton Lake A: ledge camp above the narrows
+
+![Newton Lake ledge camp](docs/campsites/newton-ledge.png)
+
+The tent is on a granite shelf high above a narrow lake, with the far shore close: a wall of spruce and birch. Downstream, mist hangs over the trees where Newton Falls is. Jack pines lean out over the current. Wildlife: a merganser leading her ducklings past, and a kingfisher. In rain, a tarp strung between two jack pines.
+
+### Newton Lake B: pine flat on a point
+
+![Newton Lake pine flat](docs/campsites/newton-pines.png)
+
+A soft floor of needles under big red pines, with sun coming through in patches and a hammock between two trunks. On the tip of the point, an osprey nest sits on a dead pine and the osprey circles over the narrows. Glassy water at dusk, with fish rising.
+
+### Pipestone Bay A: wind-swept point
+
+![Pipestone Bay wind-swept point](docs/campsites/pipestone-point.png)
+
+An exposed granite point where the bay opens wide: the first camp with a real horizon. The pines are bent away from the open water, there are whitecaps on the bay and gulls overhead, and the tent hides behind a boulder. An eagle watches from a dead pine at the tip. Long sunsets, and in rain a squall line coming across the bay.
+
+### Pipestone Bay B: sheltered cove with a sand landing
+
+![Pipestone Bay sand cove](docs/campsites/pipestone-cove.png)
+
+A crescent of sand with the canoe pulled up, the tent tucked back in the cedars, and calm water in the cove. A big boulder at the waterline is the reading rock. A loon swims by with a chick on her back, and a mink runs along the shore rocks.
+
+### Jackfish Bay A: marsh-edge camp
+
+![Jackfish Bay marsh-edge camp](docs/campsites/jackfish-marsh.png)
+
+A grassy rise above a shallow bay of wild rice, bulrush and lily pads, with a beaver lodge across the water. At dawn and dusk a cow moose and her calf wade out to feed, a heron stalks the shallows, and the fireflies come out. The Milky Way at night.
+
+### Jackfish Bay B: island camp at the end of the trip
+
+![Jackfish Bay island camp](docs/campsites/jackfish-island.png)
+
+A tiny island with one campsite and one huge white pine. The canoe is flipped on the rocks, gear is drying on a line, and the tent glows from a headlamp. It's the darkest sky of the trip, with the Milky Way overhead and loons calling from every side.
+
+### Ideas that go with all of them
+
+- Something at camp that grows over the trip, so each stop feels like further along.
+- The same pieces (tent, fire ring, canoe, packs) rearranged to fit each site, so the camper's gear stays the same.
+- The other tasks (fishing, cooking, reading) reuse the backdrop of whichever camp you're at.
+
 ## Code map
 
 - `main.js`: Electron window, mini mode, taskbar flash when a session ends
 - `app/js/lighting.js`: time-of-day keyframes, weather presets, colour shader
 - `app/js/sprites.js`: palette, character, canoe, tent, trees, rocks
 - `app/js/scenes.js`: camp (home and long break), shore fishing, trail, canoe fishing, paddling, cooking
+- `app/js/newton.js`: Newton Lake's camp, canoe fishing and cooking scenes, and the hammock
 - `app/js/trip.js`: the route, where you are on it, and saving it
 - `app/js/portage.js`: the portage trails and the put-in scenes (waterfalls, Jackfish Bay)
 - `app/js/map.js`: the trip map
 - `app/js/audio.js`: synthesized ambience
 - `app/js/game.js`: timer state machine, HUD, menus, cooler, catch log and trip map panel
+- `app/mockups/`: the campsite mockup page (not loaded by the game)
 
 Everything is drawn in code at 320×180 and scaled up. Static scenery is cached, and only the small animated parts redraw at about 12 fps. Drawing pauses while the window is hidden.
 
@@ -80,6 +151,7 @@ Almost every sound is synthesized live with Web Audio; the one recording is the 
 - **Birds by time of day:** dawn chorus and daytime white-throated sparrows, chickadees and red-eyed vireos; hermit thrushes at golden hour and dusk.
 - **Loons:** wails and tremolos echoing over the lake, most often at dusk and dawn and on the canoe trip.
 - **Night:** crickets, and now and then a barred owl ("who cooks for you").
+- **Newton Lake:** wind and lapping water in the hammock, and the falls faint in the distance while canoe fishing on the narrows.
 - **Paddling:** a real paddle stroke each time the blade goes in, rotating through four recordings, whenever the camper is paddling (the paddling task, and paddling back from canoe fishing).
 - **Portaging:** footsteps in time with the walk (duff and needles, cedar roots, or hollow boardwalk planks), the yoke creaking under the canoe, and the falls: a deep roar under a hiss of spray that grows as you near them and fills the put-in. On the swamp portage and at Jackfish Bay, green frogs, and a beaver's tail slap when it dives.
 
@@ -95,8 +167,11 @@ Avoid Ambient-Mixer (CC Sampling Plus) and Macaulay Library (not free to reuse);
 
 ## Roadmap
 
-Tasks to add (not blueberry picking): collecting firewood, filtering water, pitching camp, reading in the hammock, sitting out a rainstorm, night watch / stargazing, dishes, hiking around the island (maybe).
+Tasks to add (not blueberry picking): collecting firewood, filtering water, pitching camp, sitting out a rainstorm, night watch / stargazing, dishes, hiking around the island (maybe).
 
 Later:
-- **Package the app:** an installer with a Start-menu shortcut and an app icon.
-- **More of the trip:** the route, portages and map are in. Still to come: a camp scene for each stop (Newton Lake, Pipestone Bay, Jackfish Bay), and paddling scenes that look like each lake.
+- **Package the app:** the portable .exe and icon are done. Still to come: an installer with a Start-menu shortcut, and a Mac build.
+- **More of the trip:** the route, portages, map and Newton Lake's camp are in. Still to come: the Pipestone Bay and Jackfish Bay camps (see Campsite ideas above), and paddling scenes that look like each lake.
+
+On the back burner (low priority):
+- **A truer trip map:** redraw the map so the route travels the way the real trip does, winding like the real lakes: from the landing on Fall Lake's south shore, up Fall Lake to the northeast, north through the narrow chain of lakes with a jog to the west around a point, then up the long arm to the north before hooking back west into the bay at the top. Put each campsite on an island or the tip of a point, where the real sites are. Drawn in the map's own hand-drawn style, not copied from an online map.

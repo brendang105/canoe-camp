@@ -1721,7 +1721,7 @@ const CookScene = {
     const S = L.S, wet = !!L.wx.rain, lay = wet ? CK.wet : CK.clear, r = rng(4242);
     const base = makeLayer(), grateL = makeLayer(), panL = makeLayer();
     const b = base.x;
-    ckGround(b, L, r, lay.ring, wet);
+    (this.ground || ckGround)(b, L, r, lay.ring, wet);         // a stop can bring its own ground (Newton's pine flat)
     const fire = ckRing(b, L, r, lay.ring[0], lay.ring[1], wet, lay.pan);
     if (wet) {
       // ground outside the tarp is soaked; puddles on the rock

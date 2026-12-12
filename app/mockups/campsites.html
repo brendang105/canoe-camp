@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Canoe Camp: campsite mockups</title>
+  <style>
+    body { margin: 0; background: #14100c; color: #f3e3c3; font-family: "Cascadia Mono", Consolas, monospace; }
+    header { padding: 18px 28px 6px; display: flex; flex-wrap: wrap; gap: 18px; align-items: baseline; }
+    h1 { margin: 0; font-size: 18px; letter-spacing: .2em; text-transform: uppercase; color: #e8b04a; }
+    header p { margin: 0; opacity: .7; font-size: 13px; }
+    .controls { display: flex; gap: 12px; font-size: 13px; margin-left: auto; }
+    select { font: inherit; background: #3a2717; color: #f3e3c3; border: 2px solid #120b07; padding: 3px 6px; }
+    main { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 22px; padding: 14px 28px 40px; }
+    section { background: #2a1c12; border: 3px solid #120b07; box-shadow: inset 0 0 0 2px #6b4a2a; padding: 12px; }
+    canvas { width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; display: block; border: 2px solid #120b07; }
+    h2 { margin: 10px 0 2px; font-size: 14px; letter-spacing: .15em; text-transform: uppercase; color: #e8b04a; }
+    h2 small { color: #f3e3c3; opacity: .6; letter-spacing: .05em; text-transform: none; font-weight: normal; }
+    #mapRow { display: flex; gap: 22px; align-items: center; padding: 8px 28px 0; }
+    #map { width: 480px; height: 300px; aspect-ratio: auto; flex: none; cursor: default; border: 3px solid #120b07; box-shadow: 0 0 0 2px #6b4a2a; }
+    #map.over { cursor: pointer; }
+    #mapInfo { max-width: 520px; }
+    #mapInfo p { font-size: 13px; line-height: 1.6; opacity: .85; }
+    button { font: inherit; background: #3a2717; color: #f3e3c3; border: 2px solid #120b07; box-shadow: inset 0 0 0 1px #6b4a2a; padding: 5px 12px; cursor: pointer; margin-top: 8px; }
+    button:hover { background: #5a3a1f; }
+    section[hidden] { display: none; }
+    section p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; opacity: .85; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Campsite mockups</h1>
+    <p>Drawn with the game's own painters. Not part of the game.</p>
+    <div class="controls">
+      <label>Time <select id="time"><option value="own">Each scene's own</option><option value="dawn">Dawn</option><option value="day">Day</option><option value="golden">Golden hour</option><option value="dusk">Dusk</option><option value="night">Night</option></select></label>
+      <label>Weather <select id="wx"><option value="clear">Clear</option><option value="haze">Haze</option><option value="overcast">Overcast</option><option value="fog">Fog</option><option value="rain">Rain</option></select></label>
+    </div>
+  </header>
+  <div id="mapRow">
+    <canvas id="map" width="240" height="150" title="Click a tent to see that stop's campsites"></canvas>
+    <div id="mapInfo">
+      <h2 id="stopName">All stops</h2>
+      <p id="stopNote">Click a tent on the map to see the campsites for that stop. Fall Lake shows the island camp already in the game. Click the same tent again, or the button, to see everything.</p>
+      <button id="showAll" hidden>Show all stops</button>
+    </div>
+  </div>
+  <main id="grid"></main>
+  <script src="../js/util.js"></script>
+  <script src="../js/lighting.js"></script>
+  <script src="../js/sprites.js"></script>
+  <script src="../js/scenes.js"></script>
+  <script src="../js/portage.js"></script>
+  <script src="../js/trip.js"></script>
+  <script src="../js/map.js"></script>
+  <script src="campsites.js"></script>
+</body>
+</html>

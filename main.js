@@ -34,6 +34,7 @@ function createWindow() {
 
   const query = {};
   if (process.env.FT_SPEED) query.speed = process.env.FT_SPEED; // dev: run timers faster
+  if (process.argv.includes('--test-camps') || process.env.FT_TEST) query.test = '1'; // test: preview any camp from the map
   win.loadFile(path.join(__dirname, 'app', 'index.html'), { query });
   win.once('ready-to-show', () => win.show());
   if (process.env.FT_DEBUG) {

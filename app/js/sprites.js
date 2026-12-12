@@ -308,7 +308,8 @@ function woodPile(ctx, S, rnd, x, base) {
 function pineTree(ctx, S, rnd, o) {
   const d = o.depth || 0, x = o.x, base = o.base, h = o.h, tw = o.tw || 1, lean = o.lean || 0, spread = o.spread || 1;
   const low = o.low == null ? 0.45 : o.low;
-  const tr = S(P.trunk, d), trD = S(P.trunkD, d), trL = S(P.trunkL, d);
+  const bark = o.bark || [P.trunk, P.trunkD, P.trunkL];          // o.bark: [trunk, dark, light], e.g. a red pine's
+  const tr = S(bark[0], d), trD = S(bark[1], d), trL = S(bark[2], d);
   const xAt = (i) => x + lean * h * Math.pow(i / h, 2);
   for (let i = 0; i <= h; i++) {
     const yy = base - i, xx = Math.round(xAt(i));

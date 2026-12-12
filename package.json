@@ -6,11 +6,43 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "serve": "node tools/serve.js"
+    "camps": "electron . --test-camps",
+    "serve": "node tools/serve.js",
+    "dist": "electron-builder --win portable"
   },
   "license": "UNLICENSED",
   "type": "commonjs",
   "devDependencies": {
-    "electron": "^45.7.0"
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.canoecamp.app",
+    "productName": "Canoe Camp",
+    "copyright": "Canoe Camp",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "!app/mockups/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "CanoeCamp-${version}-portable.exe"
+    }
   }
 }

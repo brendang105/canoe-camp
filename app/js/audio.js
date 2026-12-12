@@ -274,16 +274,17 @@ const Ambience = (() => {
     const m = { wind: 0.35, water: 0.15, rain: 0, tarp: 0, fire: 0, crackle: 0, stove: 0, sizzle: 0, crickets: 0, birds: 0, loons: 0, owl: 0, paddle: false, falls: 0, steps: 0, frogs: 0 };
     const x = s.extra || {};
     const place = (s.scene || '').split('-')[0];
-    const cooking = s.scene === 'cook' && s.phase === 'focus' && s.running;
+    const cooking = place === 'cook' && s.phase === 'focus' && s.running;
     switch (place) {
       case 'portage': m.wind = 0.42; m.water = 0.03; m.loons = 0.15; m.falls = (x.falls || 0) * 0.75; m.frogs = x.bog ? 3 : 0; break;
       case 'landing': m.wind = 0.3; m.water = x.falls ? 0.25 : 0.4; m.loons = x.falls ? 0.3 : 1.2; m.falls = (x.falls || 0) * 0.85; m.frogs = x.bog ? 4 : 0; break;
       case 'camp':
         if (s.mode === 'sleep') { m.wind = 0.28; m.water = 0.12; m.fire = 0.12; m.crackle = rain ? 0 : 1.2; }
-        else { m.water = 0.18; m.fire = 0.4; m.crackle = 5; if (rain) m.stove = 0.22; }
+        else { m.water = 0.18; m.fire = 0.4; m.crackle = 5; if (rain && s.scene === 'camp') m.stove = 0.22; }   // Fall Lake's camp cooks on the stove in rain
         m.loons = 0.5; break;
       case 'fish': m.wind = 0.4; m.water = 0.55; m.loons = 1; break;
-      case 'canoe': m.wind = 0.34; m.water = 0.7; m.loons = 1.6; m.paddle = s.phase === 'short'; break;
+      case 'canoe': m.wind = 0.34; m.water = 0.7; m.loons = 1.6; m.paddle = s.phase === 'short'; m.falls = (x.falls || 0) * 0.75; break;
+      case 'hammock': m.wind = 0.45; m.water = 0.22; m.loons = 0.8; break;
       case 'paddle': m.wind = 0.42; m.water = 0.6; m.loons = 1.6; m.paddle = s.phase === 'focus' && s.running; break;
       case 'trail': m.wind = 0.55; m.water = 0.08; m.loons = 0.3; break;
       case 'cook':
@@ -294,11 +295,11 @@ const Ambience = (() => {
     }
     if (rain) {
       m.fire = 0; m.crackle = 0;                                  // the fire's out
-      const sheltered = s.scene === 'cook' || s.scene === 'camp';
+      const sheltered = place === 'cook' || place === 'camp' || place === 'hammock';   // under a tarp
       m.rain = sheltered ? 0.5 : 0.8; m.tarp = sheltered ? 0.55 : 0; m.wind += 0.1; m.loons *= 0.3;
     }
     if (fog) { m.wind *= 0.45; m.loons *= 1.5; }
-    const birdRate = { night: 0, dawn: 9, day: 4, golden: 2, dusk: 0.6 }[tod] * (s.scene === 'trail' || place === 'portage' ? 1.6 : s.scene === 'cook' ? 0.6 : 1);
+    const birdRate = { night: 0, dawn: 9, day: 4, golden: 2, dusk: 0.6 }[tod] * (s.scene === 'trail' || place === 'portage' ? 1.6 : place === 'cook' ? 0.6 : 1);
     if (rain) m.frogs *= 0.5;
     m.steps = x.steps || 0; m.creak = !!x.creak; m.surface = x.bog ? 'boards' : s.scene === 'portage-pipestone' ? 'roots' : 'duff';
     m.walkOff = x.walkOff || 0; m.slap = x.slap || 0;

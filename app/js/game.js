@@ -3,6 +3,7 @@
 
 const params = new URLSearchParams(location.search);
 const SPEED = Math.max(1, Number(params.get('speed')) || 1); // dev only: FT_SPEED=60 runs a 25 min focus in 25 s
+const TEST = params.has('test');                             // test only (npm run camps): click a camp on the map to look at it
 const Desk = window.desk || { toggleMini: async () => false, close() {}, minimize() {}, attention() {}, onMini() {} };
 
 // Timer lengths come from settings (minutes); a change applies from the next phase.
@@ -16,7 +17,8 @@ const TIMER_STEPS = {
 };
 const VOL_STEPS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const TASKS = {
-  shoreFishing: { name: 'Shore fishing', blurb: 'Cast from the granite point and watch the bobber.', scene: 'fish', breakLabel: 'Walking back', fishing: 'shore' },
+  shoreFishing: { name: 'Shore fishing', blurb: 'Cast from the granite point and watch the bobber.', scene: 'fish', breakLabel: 'Walking back', fishing: 'shore', notAt: ['newton'] },
+  hammock: { name: 'Hammock reading', blurb: 'Lie back in the hammock between two red pines and read. Nap on the break.', scene: 'hammock', breakScene: 'hammock', breakLabel: 'Napping in the hammock', reads: true, at: ['newton'] },
   canoeFishing: { name: 'Canoe fishing', blurb: 'Drift off the point with a line out and the loons for company.', scene: 'canoe', breakScene: 'canoe', breakLabel: 'Paddling back', fishing: 'canoe' },
   paddling: { name: 'Paddling', blurb: 'Paddle down the lake past islands and lily pads; drift on the break. Moves you along the trip.', scene: 'paddle', breakScene: 'paddle', breakLabel: 'Drifting', paddles: true },
   portaging: { name: 'Portaging', blurb: 'Carry over the portage: canoe across, walk back, packs across. Rest on the trail, or at the put-in once you are over.', scene: 'portage', breakScene: 'portage', breakLabel: 'Resting', portages: true },
@@ -65,19 +67,25 @@ const game = {
   dish: undefined,     // cooking: the fish in the pan (null = potatoes and onions)
 };
 
-const SCENES = { fish: FishScene, canoe: CanoeScene, trail: TrailScene, cook: CookScene, paddle: PaddleScene, portage: PortageScene, landing: LandingScene };
+const SCENES = { camp: CampScene, fish: FishScene, canoe: CanoeScene, trail: TrailScene, cook: CookScene, paddle: PaddleScene, portage: PortageScene, landing: LandingScene, hammock: HammockScene };
+// Each stop can bring its own scenes; anything it doesn't have comes from Fall Lake's.
+const STOP_SCENES = { newton: { camp: NewtonCampScene, canoe: NewtonCanoeScene, cook: NewtonCookScene } };
+let campPreview = null;                                      // test only: a stop index to look at; never moves you on the trip
+const stopHere = () => (campPreview != null ? STOPS[campPreview] : Trip.stop).id;
+const sceneFor = (key) => (STOP_SCENES[stopHere()] || {})[key] || SCENES[key];
+const taskHere = (t) => (!t.at || t.at.includes(stopHere())) && !(t.notAt && t.notAt.includes(stopHere()));
 function currentScene() {
-  if (game.screen === 'home') return { scene: CampScene, mode: 'idle' };
+  if (game.screen === 'home') return { scene: sceneFor('camp'), mode: 'idle' };
   const task = TASKS[game.task];
-  if (game.phase === 'long') return { scene: CampScene, mode: 'sleep', hour: TIME_PRESETS.night };
+  if (game.phase === 'long') return { scene: sceneFor('camp'), mode: 'sleep', hour: TIME_PRESETS.night };
   if (task.portages) {
     // the trail while you're carrying (or resting on it), the put-in once you're across
     const p = Trip.portageHere;
     PortageScene.kitId = LandingScene.kitId = p ? p.id : 'newton';
     return { scene: Trip.putIn ? LandingScene : PortageScene };
   }
-  if (game.phase === 'short') return { scene: SCENES[task.breakScene || 'trail'] };
-  return { scene: SCENES[task.scene] };
+  if (game.phase === 'short') return { scene: sceneFor(task.breakScene || 'trail') };
+  return { scene: sceneFor(task.scene) };
 }
 
 function rollCatch() {
@@ -227,7 +235,8 @@ function drawHUD(ctx, L, t) {
   const cream = '#f3ead6', dim = 'rgba(243,234,214,0.75)';
   if (game.screen === 'home') {
     const label = (settings.time === 'auto' ? '' : TIME_LABELS[settings.time] + ' · ') + WEATHER[activeWeather()].label;
-    drawText(ctx, tripWhere().text, 6, 6, cream);
+    if (campPreview != null) drawText(ctx, `Test preview · ${STOPS[campPreview].name} camp`, 6, 6, '#e8b04a');
+    else drawText(ctx, tripWhere().text, 6, 6, cream);
     drawNotice(ctx, cream);
     drawText(ctx, label, 6, 13, dim);
     return;
@@ -236,7 +245,7 @@ function drawHUD(ctx, L, t) {
   const title = game.phase === 'short' ? 'Break' : game.phase === 'long' ? 'Long break' : task.name;
   let sub;
   if (game.phase === 'focus' || game.phase === 'ready') sub = `Focus ${Math.min(game.count + 1, cycleLen())}/${cycleLen()}` + (task.cooks && game.dish !== undefined ? ` · ${dishName(game.dish)}` : '') + (task.paddles ? ` · ${paddleWhere()}` : '') + (task.portages ? ` · ${portageWhere()}` : '');
-  else if (game.phase === 'short') sub = task.portages ? portageRest() : `${task.breakLabel} · ${task.cooks ? dishName(game.catch) : task.paddles ? fmtKm(game.km) + ' paddled' : game.catch ? FISH[game.catch].name + ' ' + fmtIn(game.catchIn) : 'skunked'}`;
+  else if (game.phase === 'short') sub = task.portages ? portageRest() : task.reads ? task.breakLabel : `${task.breakLabel} · ${task.cooks ? dishName(game.catch) : task.paddles ? fmtKm(game.km) + ' paddled' : game.catch ? FISH[game.catch].name + ' ' + fmtIn(game.catchIn) : 'skunked'}`;
   else sub = 'Night at camp';
   if (game.phase === 'ready') sub = 'Ready · ' + sub;
   const timeStr = fmt(game.phase === 'ready' ? DUR.focus : game.remain);
@@ -315,7 +324,7 @@ function frame() {
   const L = getLight(activeHour(hour), activeWeather());
   const layers = getLayers(scene, L);
   if (scene.update) scene.update(dt, game.running && game.phase === 'focus' && !game.paused);
-  scene.draw(ctx, layers, L, tSec, scene === CampScene ? mode : game, dt);
+  scene.draw(ctx, layers, L, tSec, mode || game, dt);           // camp scenes get their mode ('idle' or 'sleep'), the rest the game
   drawHUD(ctx, L, tSec);
 }
 
@@ -362,10 +371,12 @@ function buildTaskList() {
   const ul = $('taskList');
   ul.innerHTML = '';
   for (const [id, t] of Object.entries(TASKS)) {
+    if (!taskHere(t)) continue;                                // Newton's hammock takes the place of shore fishing there
     const li = document.createElement('button');
     li.className = 'task';
     // trip-aware notes: where paddling will take you, and whether there's a portage to carry
     let note = '', off = false;
+    if (t.at) note = `Only at ${t.at.map((s) => STOPS.find((p) => p.id === s).name).join(', ')}.`;
     if (t.paddles) note = Trip.complete ? `Trip complete at ${Trip.stop.name}. Start a new one from the map.` : Trip.seg.type === 'portage' ? `You're at the ${Trip.seg.name} landing; portage to go on.` : `Now: ${Trip.status()}.`;
     if (t.portages) {
       const p = Trip.portageHere, s = Trip.seg;
@@ -437,10 +448,25 @@ function buildMap() {
     }
   });
   $('btnNewTrip').hidden = !Trip.complete;
+  if (TEST) {
+    $('mapStatus').textContent += campPreview != null ? ` Test: previewing ${STOPS[campPreview].name}. Click it again to go back.` : ' Test: click a camp to preview it.';
+    list.querySelectorAll('li.camp').forEach((li, i) => { li.style.cursor = 'pointer'; li.onclick = () => previewCamp(i); });
+  }
 }
 function openMap() { buildMap(); UI.open('map'); }
+// test only: look at another stop's camp and tasks. The trip itself doesn't change.
+function previewCamp(i) {
+  campPreview = i === campPreview || i === Trip.state.stop ? null : i;
+  buildMap(); buildTaskList(); UI.sync();
+}
+const campOnMap = (ev) => {
+  const c = $('mapCanvas'), b = c.getBoundingClientRect(), mx = ((ev.clientX - b.left) / b.width) * TripMap.W, my = ((ev.clientY - b.top) / b.height) * TripMap.H;
+  let best = null, bd = 9;
+  TripMap.CAMPS.forEach(([x, y], i) => { const d = Math.hypot(mx - x, my - (y + 2)); if (d < bd) { bd = d; best = i; } });
+  return best;
+};
 // the map canvas animates (the canoe bobs, you blink) only while the panel is open
-setInterval(() => { if (UI.panel === 'map' && !document.hidden) TripMap.render($('mapCanvas'), performance.now() / 1000, mapHi); }, 1000 / 8);
+setInterval(() => { if (UI.panel === 'map' && !document.hidden) TripMap.render($('mapCanvas'), performance.now() / 1000, mapHi ?? (campPreview != null ? 'camp:' + campPreview : null)); }, 1000 / 8);
 
 function wireUI() {
   buildTaskList();
@@ -448,6 +474,12 @@ function wireUI() {
   $('btnSettings').onclick = () => UI.open('settings');
   $('btnJournal').onclick = () => { buildJournal(); UI.open('journal'); };
   $('btnMap').onclick = openMap;
+  if (TEST) {
+    const cv = $('mapCanvas');
+    cv.addEventListener('mousemove', (ev) => { const i = campOnMap(ev); cv.style.cursor = i == null ? '' : 'pointer'; mapHi = i == null ? null : 'camp:' + i; });
+    cv.addEventListener('mouseleave', () => { cv.style.cursor = ''; mapHi = null; });
+    cv.addEventListener('click', (ev) => { const i = campOnMap(ev); if (i != null) previewCamp(i); });
+  }
   $('btnNewTrip').onclick = () => { Trip.reset(); buildMap(); };
   document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => UI.close()));
   $('timePrev').onclick = () => { settings.time = cycle(TIME_ORDER, settings.time, -1); saveSettings(); UI.sync(); };
