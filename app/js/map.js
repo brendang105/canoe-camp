@@ -164,7 +164,7 @@ const TripMap = (() => {
   function here() {
     if (Trip.complete) return { seg: ROUTE.length - 1, f: 1, walking: false };
     const s = Trip.seg;
-    if (s.type === 'water') return { seg: Trip.index, f: Trip.state.done / s.km, walking: false };
+    if (s.type === 'water') return { seg: Trip.index, f: Trip.state.done, walking: false };
     const c = Trip.carry();
     return { seg: Trip.index, f: c.dir > 0 ? c.frac : 1 - c.frac, walking: true, travelled: c.overall };
   }

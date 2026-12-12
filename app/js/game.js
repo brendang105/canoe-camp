@@ -20,8 +20,8 @@ const TASKS = {
   shoreFishing: { name: 'Shore fishing', blurb: 'Cast from the granite point and watch the bobber.', scene: 'fish', breakLabel: 'Walking back', fishing: 'shore', notAt: ['newton'] },
   hammock: { name: 'Hammock reading', blurb: 'Lie back in the hammock between two red pines and read. Nap on the break.', scene: 'hammock', breakScene: 'hammock', breakLabel: 'Napping in the hammock', reads: true, at: ['newton'] },
   canoeFishing: { name: 'Canoe fishing', blurb: 'Drift off the point with a line out and the loons for company.', scene: 'canoe', breakScene: 'canoe', breakLabel: 'Paddling back', fishing: 'canoe' },
-  paddling: { name: 'Paddling', blurb: 'Paddle down the lake past islands and lily pads; drift on the break. Moves you along the trip.', scene: 'paddle', breakScene: 'paddle', breakLabel: 'Drifting', paddles: true },
-  portaging: { name: 'Portaging', blurb: 'Carry over the portage: canoe across, walk back, packs across. Rest on the trail, or at the put-in once you are over.', scene: 'portage', breakScene: 'portage', breakLabel: 'Resting', portages: true },
+  paddling: { name: 'Paddling', blurb: 'Paddle down the lake past islands and lily pads; drift on the break. One focus session takes you to the next portage or campsite.', scene: 'paddle', breakScene: 'paddle', breakLabel: 'Drifting', paddles: true },
+  portaging: { name: 'Portaging', blurb: 'Carry over the portage in one focus session: canoe across, walk back, packs across. Rest on the trail, or at the put-in once you are over.', scene: 'portage', breakScene: 'portage', breakLabel: 'Resting', portages: true },
   cooking: { name: 'Cooking', blurb: 'Fry your latest catch on the grate, then eat by the fire.', scene: 'cook', breakScene: 'cook', breakLabel: 'Eating', cooks: true },
 };
 
@@ -73,7 +73,20 @@ const STOP_SCENES = { newton: { camp: NewtonCampScene, canoe: NewtonCanoeScene, 
 let campPreview = null;                                      // test only: a stop index to look at; never moves you on the trip
 const stopHere = () => (campPreview != null ? STOPS[campPreview] : Trip.stop).id;
 const sceneFor = (key) => (STOP_SCENES[stopHere()] || {})[key] || SCENES[key];
-const taskHere = (t) => (!t.at || t.at.includes(stopHere())) && !(t.notAt && t.notAt.includes(stopHere()));
+const taskAt = (t, id) => (!t.at || t.at.includes(id)) && !(t.notAt && t.notAt.includes(id));
+const taskHere = (t) => taskAt(t, stopHere());
+// Camp tasks: everything but paddling and portaging. At each camp you finish one focus session of each
+// before you can paddle on. campToDo() lists the ones left ([] once you're on your way).
+const campTask = (t) => !t.paddles && !t.portages;
+const campToDo = () => (Trip.atCamp ? Object.keys(TASKS).filter((id) => campTask(TASKS[id]) && taskAt(TASKS[id], Trip.stop.id) && !Trip.did.includes(id)) : []);
+const taskNames = (ids) => ids.map((id) => TASKS[id].name).join(', ');
+// a camp task's focus session finished (the timer ran out, at real speed): tick it off at this camp
+function campTaskDone(id) {
+  if (!campTask(TASKS[id]) || campPreview != null || Trip.did.includes(id)) return;
+  const left = campToDo().length;
+  Trip.markDone(id);
+  if (left && !campToDo().length) Trip.events.push({ text: `Everything done at ${Trip.stop.name}. Paddle on when you're ready`, at: Date.now() });
+}
 function currentScene() {
   if (game.screen === 'home') return { scene: sceneFor('camp'), mode: 'idle' };
   const task = TASKS[game.task];
@@ -100,6 +113,7 @@ function startPhase(p) {
   game.running = true;
   game.paused = false;
   game.endAt = Date.now() + (game.remain * 1000) / SPEED;
+  if (p === 'focus') { game.len = game.remain; game.moved = 0; }   // the trip moves one segment per whole focus session
   if (p === 'short') TrailScene.scroll = 0;
   if (p === 'focus' && TASKS[game.task] && TASKS[game.task].cooks) game.dish = cooler.length ? cooler[cooler.length - 1] : null;
   // across the portage already: the next focus is loading up and paddling on
@@ -115,10 +129,29 @@ function paddleOn() {
   UI.sync();
 }
 
-function phaseDone() {
+// Paddling or portaging moves you along the trip by n focus sessions (1 = a whole one).
+function travel(n) {
+  const t = TASKS[game.task];
+  if (t.paddles) {
+    if (campToDo().length) return;                                  // still at camp with tasks to do: you're not going anywhere
+    const km = Trip.paddle(n);                                    // the km are for show: each segment takes one session
+    game.km += km; journal.km += km;
+    if (km && Math.floor(journal.km * 10) !== Math.floor((journal.km - km) * 10)) saveJournal();   // every 100 m
+  } else if (t.portages && Trip.carry()) {
+    Trip.portage(n);
+    if (!Trip.carry()) UI.sync();                                   // just got across: offer "Paddle on"
+  }
+}
+
+// natural: the timer ran out (not skipped)
+function phaseDone(natural = false) {
   if (settings.chime) chime();
   Desk.attention();
   if (game.phase === 'focus') {
+    // a whole session done: make sure it counts as one full segment (the tick can fall a hair short, or
+    // miss time while the computer slept). Skipping doesn't, and neither does the dev speed-up.
+    if (natural && SPEED === 1 && game.moved < 1) { travel(1 - game.moved); game.moved = 1; }
+    if (natural && SPEED === 1) campTaskDone(game.task);           // a skipped or sped-up session doesn't tick a task off
     game.count++;
     if (TASKS[game.task].cooks) {
       game.catch = game.dish;                      // what's on your plate for the break
@@ -161,18 +194,9 @@ setInterval(() => {
   const now = Date.now(), real = Math.min(5, (now - lastTick) / 1000);
   lastTick = now;
   if (game.screen !== 'task' || !game.running || game.paused) return;
-  if (game.phase === 'focus' && TASKS[game.task].paddles) {
-    const d = (real * PADDLE.kmh) / 3600;
-    game.km += d; journal.km += d;
-    Trip.paddle(d);
-    if (Math.floor(journal.km * 10) !== Math.floor((journal.km - d) * 10)) saveJournal();   // every 100 m
-  }
-  if (game.phase === 'focus' && TASKS[game.task].portages && Trip.carry()) {
-    Trip.portage(real / 3600);
-    if (!Trip.carry()) UI.sync();                                   // just got across: offer "Paddle on"
-  }
+  if (game.phase === 'focus') { const n = real / game.len; game.moved += n; travel(n); }
   game.remain = Math.max(0, ((game.endAt - Date.now()) * SPEED) / 1000);
-  if (game.remain <= 0) phaseDone();
+  if (game.remain <= 0) phaseDone(true);
 }, 250);
 
 // ---------- chime (tiny synthesized bell; no audio files needed) ----------
@@ -267,7 +291,9 @@ function paddleWhere() {
   const s = Trip.seg;
   if (!s) return `${Trip.stop.name} · trip done`;
   if (s.type === 'portage') return `at the ${s.short} landing`;
-  return `${(s.km - Trip.state.done).toFixed(1)} km to ${s.arrive != null ? 'camp' : s.to.replace('the ', '')}`;
+  const todo = campToDo().length;
+  if (todo) return `at camp · ${todo} task${todo > 1 ? 's' : ''} to do first`;
+  return `${Trip.kmLeft().toFixed(1)} km to ${s.arrive != null ? 'camp' : s.to.replace('the ', '')}`;
 }
 function portageWhere() {
   const c = Trip.carry();
@@ -285,8 +311,8 @@ function tripWhere() {
     const c = Trip.carry();
     return { camp: false, text: c.index === 0 && c.frac < 0.01 ? `At the ${s.short} landing` : `${s.short} portage · ${c.label.toLowerCase()} next` };
   }
-  if (done < 0.05 && (Trip.index === 0 || (prev && prev.arrive != null))) return { camp: true, text: `Camp · ${Trip.stop.name}` };
-  return { camp: false, text: `${s.lake} · ${(s.km - done).toFixed(1)} km to ${s.arrive != null ? 'camp' : s.to.replace('the ', '')}` };
+  if (done < 0.02 && (Trip.index === 0 || (prev && prev.arrive != null))) return { camp: true, text: `Camp · ${Trip.stop.name}` };
+  return { camp: false, text: `${s.lake} · ${Trip.kmLeft().toFixed(1)} km to ${s.arrive != null ? 'camp' : s.to.replace('the ', '')}` };
 }
 function portageRest() {
   const p = Trip.putIn, c = Trip.carry();
@@ -378,11 +404,15 @@ function buildTaskList() {
     let note = '', off = false;
     if (t.at) note = `Only at ${t.at.map((s) => STOPS.find((p) => p.id === s).name).join(', ')}.`;
     if (t.paddles) note = Trip.complete ? `Trip complete at ${Trip.stop.name}. Start a new one from the map.` : Trip.seg.type === 'portage' ? `You're at the ${Trip.seg.name} landing; portage to go on.` : `Now: ${Trip.status()}.`;
+    // at camp: each camp task once before you leave
+    const todo = campToDo();
+    if (t.paddles && todo.length) { off = true; note = `Before you paddle on from ${Trip.stop.name}, finish one session of each: ${taskNames(todo)}.`; }
+    if (campTask(t) && Trip.atCamp && campPreview == null) note = (note ? note + ' ' : '') + (Trip.did.includes(id) ? `Done at this camp.` : `To do before you paddle on.`);
     if (t.portages) {
       const p = Trip.portageHere, s = Trip.seg;
       if (Trip.carry()) note = `Now: ${Trip.seg.name}, ${Trip.seg.rods} rods.`;
       else if (p) { off = true; note = `You're across the ${p.name}. Paddle on to ${Trip.seg.lake}.`; }
-      else { off = true; note = !s ? 'Trip complete; no portages left.' : `Paddle to the next portage first: ${(s.km - Trip.state.done).toFixed(1)} km to ${s.arrive != null ? 'camp on ' + STOPS[s.arrive].name : s.to}.`; }
+      else { off = true; note = !s ? 'Trip complete; no portages left.' : `Paddle to the next portage first: ${Trip.kmLeft().toFixed(1)} km to ${s.arrive != null ? 'camp on ' + STOPS[s.arrive].name : s.to}.`; }
     }
     li.append(el('span', 'task-name', t.name), el('span', 'task-blurb', t.blurb));
     if (note) li.append(el('span', 'task-note', note));
@@ -426,7 +456,8 @@ function buildJournal() {
 let mapHi = null;
 function buildMap() {
   const s = Trip.seg, list = $('mapLegs');
-  $('mapStatus').textContent = (Trip.complete ? `Trip complete: camped on ${Trip.stop.name}.` : `Now: ${Trip.status()}.`) + (Trip.trips ? ` Trips finished: ${Trip.trips}.` : '');
+  $('mapStatus').textContent = (Trip.complete ? `Trip complete: camped on ${Trip.stop.name}.` : `Now: ${Trip.status()}.`) + (Trip.trips ? ` Trips finished: ${Trip.trips}.` : '')
+    + (campToDo().length ? ` Before you paddle on: ${taskNames(campToDo())}.` : '');
   list.replaceChildren();
   const add = (cls, label, what, hi) => {
     const li = el('li', cls);
@@ -442,7 +473,7 @@ function buildMap() {
       const c = i === Trip.index ? Trip.carry() : null;
       add(state, r.name, c ? `${c.label.toLowerCase()} · ${c.rodsLeft} rods left` : `${r.rods} rods${r.falls ? ' · falls' : ' · swamp'}`, i);
     } else {
-      const left = i === Trip.index ? ` · ${(r.km - Trip.state.done).toFixed(1)} left` : '';
+      const left = i === Trip.index ? ` · ${Trip.kmLeft().toFixed(1)} left` : '';
       add(state, `Paddle ${r.lake}`, `${r.km.toFixed(1)} km${left}`, i);
       if (r.arrive != null) add('camp' + (i < Trip.index || Trip.complete ? ' done' : ''), `Camp on ${STOPS[r.arrive].name}`, i < Trip.index || Trip.complete ? 'camped' : '', 'camp:' + r.arrive);
     }

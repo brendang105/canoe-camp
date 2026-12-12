@@ -1129,7 +1129,7 @@ const CanoeScene = {
 // ---------- PADDLING (travelling down the lake; break = drifting with the paddle across the gunwales) ----------
 // The canoe holds its place and the lake slides past in bands: far treeline, islands, lily pads, near water,
 // and now and then something big and dark in the foreground. Each band is a wide strip that tiles.
-const PADDLE = { V: 9, kmh: 4.5 };           // near-water scroll at cruising pace (px/s); paddling speed for the log
+const PADDLE = { V: 9 };                     // near-water scroll at cruising pace (px/s)
 const PD = { hz: 96, mwl: 107, far: 640, mid: 960, pads: 640, near: 640, front: 1280 };
 const tile3 = (w, fn) => { for (const off of [-w, 0, w]) fn(off); };
 
