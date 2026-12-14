@@ -7,6 +7,7 @@
 // spruce. A big jack pine frames the right side. There's no tarp on the ledge: in rain you sit it out in
 // your rain gear. Canoe fishing is out on the bay, with the wind-swept point and its eagle on one side and
 // the ledge camp on the other. Cooking is on the bare granite at the ledge's edge, with the bay below.
+// Pipestone's own task, in place of shore fishing, is reading on a boulder down the shore from camp.
 // fireRing, campFire, fireAfter, sitter and flyer come from newton.js.
 
 const PIPESTONE = {
@@ -344,3 +345,116 @@ function pipestoneCkGround(ctx, L, r, ring, wet) {
   }
 }
 const PipestoneCookScene = { ...CookScene, id: 'cook-pipestone', ct: 0, ground: pipestoneCkGround };
+
+// ---------- READING ON THE ROCK (Pipestone's own task) ----------
+// Down the shore from camp: a big boulder the glacier left on a granite shelf at the water's edge, a jack
+// pine leaning over it. You sit up on the boulder and read, a page turning now and then, looking out over
+// the bay to the pelican island, with the ledge camp small along the shore, its smoke going up from the
+// woods. The break: the book goes face down on the rock and you sit and watch the bay. In rain it's hood up
+// and the book tucked in close; at night a headlamp lights the page.
+const ROCK = { x: 108, y: 96, book: [84, 121], smoke: [286, 94] };   // the reader's sprite top-left, the book on the break, camp's fire
+const shelfTop = (x) => 126 + x * 0.13 + Math.sin(x * 0.08) * 1.5;
+const RockReadingScene = {
+  id: 'rock-pipestone',
+  water: [99, 180],
+  audio: () => ({ open: true, wind: 0.12 }),
+  build(L) {
+    setRim(L);
+    const S = L.S, HZ = 98, base = makeLayer(), far = makeLayer(), back = makeLayer(), front = makeLayer(), r = rng(121);
+    drawSky(base.x, L, HZ + 1); drawCelestial(base.x, L); drawClouds(base.x, L, 4, 66, 19);
+    ridge(base.x, L, 9, HZ, 86, 93, 0.9);
+    farShore(base.x, L, rng(122), 0, 120, HZ + 1, 3, 7, 0.74);
+    mistBand(base.x, L, HZ - 10, 11, 0.3);
+    drawWater(base.x, L, HZ + 1, 23);
+    reflect(base.x, base.c, HZ + 1, L, 0.4);
+
+    // out in the bay: the pelican island, and along the shore to the right the ledge camp in its woods
+    const ri = rng(123), one = makeLayer(), dI = 0.6, SI = (h) => S(h, dI);
+    for (let x = 148; x < 200; x++) { const hh = Math.min(4, Math.round(Math.min(x - 148, 200 - x) * 0.3 + ri() * 1.5)); if (hh > 0) rect(one.x, x, 106 - hh, 1, hh + 1, SI(ri() < 0.3 ? P.graniteL : ri() < 0.6 ? P.granite : P.graniteD)); }
+    pineTree(one.x, S, ri, { x: 166, base: 104, h: 24, tw: 1, depth: dI, lean: -0.35, spread: 1, low: 0.55, clumps: 5 });
+    spruceTree(one.x, S, ri, { x: 178, base: 104, h: 10, w: 3, depth: dI, phase: 2 });
+    for (const [x, y] of [[186, 104], [191, 105]]) { rect(one.x, x, y - 1, 3, 1, SI('#f4f2ec')); px(one.x, x + 3, y - 1, SI('#e09a40')); }
+    reflect(base.x, one.c, 107, L, 0.45);
+    far.x.drawImage(one.c, 0, 0);
+    const cp = makeLayer(), dC = 0.48, SC = (h) => S(h, dC);
+    const ctop = (x) => 100 - Math.min(1, (x - 226) / 14) * 5 + Math.sin(x * 0.1) * 0.6;
+    mixedForest(cp.x, L, ri, 232, 330, 99, 12, 30, 0.52, 20);
+    for (const x of [244, 262, 300, 316]) spruceTree(cp.x, S, ri, { x, base: 98, h: 20 + ri() * 12, w: 5, depth: dC, phase: x % 4 });
+    granite(cp.x, SC, ri, 226, W, ctop, 106, { slope: 0.1 });
+    pineTree(cp.x, S, ri, { x: 252, base: 96, h: 40, tw: 1, depth: dC, lean: -0.35, spread: 1, low: 0.5, clumps: 6 });
+    pineTree(cp.x, S, ri, { x: 296, base: 96, h: 46, tw: 1, depth: dC, lean: -0.2, spread: 1.1, low: 0.5, clumps: 7 });
+    drawTent(cp.x, SC, 270, 96, 12, 6);
+    reflect(base.x, cp.c, 107, L, 0.45);
+    far.x.drawImage(cp.c, 0, 0);
+
+    // the granite shelf, sloping into the water, the jack pine leaning out from a crack behind the boulder
+    const b = back.x;
+    pineTree(b, S, r, { x: 82, base: Math.round(shelfTop(82)) + 1, h: 128, tw: 3, lean: 0.32, spread: 1.5, low: 0.52, clumps: 12, fluff: 2.1 });
+    granite(b, S, r, -2, 214, shelfTop, H, { slope: 0.12 });
+    for (let x = 200; x < 214; x++) for (let y = Math.round(shelfTop(x)); y < H; y++) if (r() < 0.5) px(b, x, y, S('#3a363e'));
+    for (let i = 0; i < 50; i++) { const x = 4 + r() * 196, y = shelfTop(x) + 3 + r() * (H - shelfTop(x) - 4), s = 1.2 + r() * 2.4; ellipseFill(b, x, y, s, s * 0.6, S(r() < 0.45 ? P.lichen : r() < 0.5 ? P.lichenD : '#c8803a'), r, 1.4); }
+    for (let i = 0; i < 8; i++) { const x = 6 + r() * 190; ellipseFill(b, x, shelfTop(x) + 2 + r() * 4, 4 + r() * 5, 1.4, S(r() < 0.5 ? P.moss : '#6a8a46'), r, 1.5); }
+    // the boulder: rounded, lit from above, lichen on its shoulders and a crack down its face
+    const bx = 116, by = 138;
+    ellipseFill(b, bx + 2, by + 16, 40, 6, S('#2e2a30'), r, 2);                                     // its shadow on the shelf
+    ellipseFill(b, bx, by, 36, 22, S(P.graniteD), r, 2);
+    ellipseFill(b, bx - 2, by - 2, 33, 19, S(P.granite), r, 2);
+    ellipseFill(b, bx - 6, by - 12, 22, 7, S(P.graniteL), r, 2);
+    for (let i = 0; i < 18; i++) { const a = Math.PI * (1.05 + r() * 0.9), rr = 0.6 + r() * 0.35; ellipseFill(b, bx + Math.cos(a) * 34 * rr, by + Math.sin(a) * 20 * rr, 1.5 + r() * 2, 1, S(r() < 0.5 ? P.lichen : '#c8803a'), r, 1); }
+    for (let y = by - 8, x = bx + 14; y < by + 18; y++) { x += Math.round((r() - 0.4) * 1.2); px(b, x, y, S('#3a363e')); }
+    // blueberry and juniper in the cracks, a few cones
+    for (const [x, w] of [[36, 8], [166, 6]]) for (let i = 0; i < w; i++) { const cx = x + (r() - 0.5) * w * 1.4, cy = shelfTop(x) + 2 - r() * 3; ellipseFill(b, cx, cy, 2, 1.4, S(r() < 0.4 ? P.leafD : P.leaf)); if (r() < 0.3) px(b, cx + 1, cy, S('#3a4a8a')); }
+    for (let i = 0; i < 4; i++) clump(b, r, 18 + i * 7 + r() * 3, shelfTop(20) + 3 + r() * 2, 4 + r() * 2, 1.6, S('#2a4440'), S('#46655e'), S('#7a968c'), true);
+    for (const x of [56, 150, 176]) rect(b, x, Math.round(shelfTop(x)) + 2, 2, 3, S('#6a4224'));
+
+    // front: juniper along the bottom, two boulders in the shallows on the right
+    const f = front.x, rf = rng(124), dk = (h, d) => mixHex(S(h, d), '#0b0d14', 0.45);
+    for (let x = -6; x < 90; x += 5 + rf() * 4) clump(f, rf, x, 177 + rf() * 4, 6 + rf() * 4, 3, dk('#2a4440'), dk('#46655e'), dk('#7a968c'), true);
+    for (const [x, y, w, h] of [[262, 176, 28, 12], [300, 170, 20, 9]]) {
+      ellipseFill(f, x, y, w / 2, h / 2, dk(P.graniteD), rf, 2); ellipseFill(f, x - 2, y - 2, w / 2 - 3, h / 2 - 2, dk(P.granite), rf, 2);
+    }
+    frameFoliage(f, L, rng(125), true, false);
+    return Object.assign({ base, far, back, front }, buildOverlays(L));
+  },
+  draw(ctx, layers, L, t, game) {
+    const S = L.S, wet = !!L.wx.rain, rest = game && game.phase === 'short', reading = !rest && game && game.running && !game.paused;
+    ctx.drawImage(layers.base.c, 0, 0);
+    waterFX(ctx, L, t, this.water[0], this.water[1]);
+    whitecaps(ctx, L, t, 130, 100, 190, 50, 18);
+    ctx.drawImage(layers.far.c, 0, 0);
+    // smoke from the fire back at camp
+    if (L.night && !wet) { const fl = 0.5 + 0.2 * Math.sin(t * 7); ctx.fillStyle = rgba('#ffb060', fl); ctx.fillRect(ROCK.smoke[0], ROCK.smoke[1] + 2, 2, 1); ctx.fillStyle = rgba('#ff9040', fl * 0.3); ctx.fillRect(ROCK.smoke[0] - 1, ROCK.smoke[1] + 12, 4, 1); }   // camp's fire across the water, and its glint
+    if (!wet) for (let i = 0; i < 6; i++) { const p = ((t * 0.18 + i / 6) % 1); ctx.fillStyle = rgba(S('#d8d8d8'), 0.35 * (1 - p)); ctx.fillRect(Math.round(ROCK.smoke[0] + Math.sin(t * 0.6 + i) * 1.5 + p * 6), Math.round(ROCK.smoke[1] - p * 26), 2, 2); }
+    pelicanLine(ctx, L, t, 80);
+    gulls(ctx, L, t, 32);
+    if (!L.night) { const mx = 330 - loopX(t, 4, 0, 110); merganser(ctx, L, mx, 156, true); for (let k = 1; k <= 3; k++) merganser(ctx, L, mx + 6 + k * 5, 156 + (k % 2), false); }
+    ctx.drawImage(layers.back.c, 0, 0);
+    // water lapping at the foot of the shelf
+    for (let k = 0; k < 4; k++) { const y = Math.round(shelfTop(206)) + 4 + k * 6, sw = Math.round(Math.sin(t * 1.4 + k) * 2); ctx.fillStyle = rgba(S('#e8f0f4'), 0.35); ctx.fillRect(214 + sw, y, 4 + k, 1); }
+    const { x: X, y: Y } = ROCK, rain = wet ? 'up' : null;
+    if (!rest) {
+      const pageTurn = reading && (t % 12) < 0.5;
+      drawPerson(ctx, S, X, Y, {
+        feet: { near: [17, 27], far: [14, 27] }, hands: { near: [14, 12], far: [12, 13] }, rain,
+        front: (c, X0, Y0) => {
+          rect(c, X0 + 11, Y0 + 10, 7, 5, S('#7a2e24'));                          // the book, open on your knees
+          rect(c, X0 + 12, Y0 + 10, 5, 4, S('#ece2c8')); px(c, X0 + 14, Y0 + 10, S('#bcae94')); px(c, X0 + 14, Y0 + 11, S('#bcae94'));
+          if (pageTurn) rect(c, X0 + 15 - Math.floor((t % 0.5) * 8), Y0 + 9, 2, 2, S('#ffffff'));
+        },
+      });
+      if (L.night) {                                                       // a headlamp on the page
+        rect(ctx, X + 10, Y + 2, 1, 1, '#fff6d0');
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(X + 14, Y + 12, 1, X + 14, Y + 12, 12); g.addColorStop(0, 'rgba(255,230,170,0.35)'); g.addColorStop(1, 'rgba(255,230,170,0)');
+        ctx.fillStyle = g; ctx.fillRect(X, Y, 28, 26); ctx.restore();
+      }
+    } else {
+      // the break: book face down on the rock beside you, arms round your knees, watching the bay
+      const [bx, by] = ROCK.book;
+      rect(ctx, bx, by, 8, 2, S('#7a2e24')); px(ctx, bx + 3, by - 1, S('#7a2e24')); px(ctx, bx + 4, by - 1, S('#7a2e24')); px(ctx, bx, by + 2, S('#ece2c8'));
+      drawPerson(ctx, S, X, Y + 1, { feet: { near: [15, 26], far: [13, 26] }, hands: { near: [15, 19], far: [14, 20] }, rain });
+    }
+    ctx.drawImage(layers.front.c, 0, 0);
+    finishScene(ctx, layers, L, t, this.water);
+  },
+};

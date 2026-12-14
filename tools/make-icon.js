@@ -1,4 +1,6 @@
-// Draws the app icon (a canoe on a lake at sunset, 32x32 pixels scaled 8x) to build/icon.png.
+// Draws the app icon (a canoe on a lake at sunset, 32x32 pixels scaled 8x) to build/icon.png, and the
+// Mac one to build/icon-mac.png: 1024x1024, the art scaled 26x into a rounded square with the transparent
+// margin macOS icons have.
 // Run: npx electron tools/make-icon.js
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
@@ -42,16 +44,23 @@ const draw = `(() => {
   o.beginPath(); o.roundRect(0, 0, 256, 256, 44); o.clip();
   o.drawImage(c, 0, 0, 256, 256);
   o.lineWidth = 8; o.strokeStyle = '#120b07'; o.beginPath(); o.roundRect(4, 4, 248, 248, 40); o.stroke();
-  return out.toDataURL('image/png');
+  const mac = document.createElement('canvas'); mac.width = mac.height = 1024;
+  const m = mac.getContext('2d'); m.imageSmoothingEnabled = false;
+  m.beginPath(); m.roundRect(96, 96, 832, 832, 186); m.clip();
+  m.drawImage(c, 96, 96, 832, 832);
+  m.lineWidth = 26; m.strokeStyle = '#120b07'; m.beginPath(); m.roundRect(109, 109, 806, 806, 174); m.stroke();
+  return [out.toDataURL('image/png'), mac.toDataURL('image/png')];
 })()`;
 
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false });
   await win.loadURL('about:blank');
-  const url = await win.webContents.executeJavaScript(draw);
-  const out = path.join(__dirname, '..', 'build', 'icon.png');
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
-  console.log('saved', out);
+  const urls = await win.webContents.executeJavaScript(draw);
+  for (const [name, url] of [['icon.png', urls[0]], ['icon-mac.png', urls[1]]]) {
+    const out = path.join(__dirname, '..', 'build', name);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
+    console.log('saved', out);
+  }
   app.quit();
 });

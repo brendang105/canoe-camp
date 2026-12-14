@@ -1,7 +1,8 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Menu } = require('electron');
 const path = require('path');
 
+const MAC = process.platform === 'darwin';
 const NORMAL = { width: 960, height: 540 };
 const MINI = { width: 320, height: 180 };
 
@@ -56,9 +57,11 @@ function setMini(on) {
       height: MINI.height,
     });
     win.setAlwaysOnTop(true, 'floating');
+    if (MAC) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });   // float over full-screen apps too
     win.setSkipTaskbar(false);
   } else {
     win.setAlwaysOnTop(false);
+    if (MAC) win.setVisibleOnAllWorkspaces(false);
     if (normalBounds) win.setBounds(normalBounds);
   }
   mini = on;
@@ -70,8 +73,16 @@ ipcMain.handle('win:toggleMini', () => setMini(!mini));
 ipcMain.on('win:close', () => win && win.close());
 ipcMain.on('win:minimize', () => win && win.minimize());
 ipcMain.on('win:attention', () => {
-  if (win && !win.isFocused()) win.flashFrame(true);
+  if (!win || win.isFocused()) return;
+  if (MAC && app.dock) app.dock.bounce('informational');            // bounce the Dock icon once
+  else win.flashFrame(true);
 });
 
-app.whenReady().then(createWindow);
-app.on('window-all-closed', () => app.quit());
+app.whenReady().then(() => {
+  // On a Mac there's always a menu bar: keep it to the app menu (About, Hide, Quit) and the Window menu,
+  // so there's no Reload in it to wipe a running timer.
+  if (MAC) Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'windowMenu' }]));
+  createWindow();
+});
+app.on('activate', () => { if (!win) createWindow(); });          // Mac: clicking the Dock icon brings it back
+app.on('window-all-closed', () => app.quit());                     // closing the window quits, on a Mac too

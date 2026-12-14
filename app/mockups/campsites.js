@@ -147,7 +147,8 @@ const CAMPS = [
     build(L) {
       setRim(L);
       const S = L.S, HZ = 99, base = makeLayer(), mid = makeLayer(), back = makeLayer(), front = makeLayer(), r = rng(15);
-      drawSky(base.x, L, HZ + 1); drawCelestial(base.x, L); drawClouds(base.x, L, 4, 62, 21);
+      drawSky(base.x, L, HZ + 1);
+      if (L.night) milkyWay(base.x, L); else { drawCelestial(base.x, L); drawClouds(base.x, L, 4, 62, 21); }   // the dark sky from the island mockup (B)
       ridge(base.x, L, 7, HZ, 80, 92, 0.9);
       mixedForest(base.x, L, rng(71), -4, 330, HZ + 1, 5, 14, 0.66);
       for (let i = 0; i < 16; i++) blackSpruce(base.x, S, r, { x: r() * W, base: HZ + 1, h: 8 + r() * 8, w: 3, depth: 0.62 });
@@ -243,6 +244,13 @@ const CAMPS = [
   },
 ];
 
+// Jackfish Bay A at night, under the island mockup's Milky Way. Stargazing will be Jackfish Bay's own task.
+{
+  const a = CAMPS.find((c) => c.id === 'jackfish-marsh');
+  CAMPS.splice(CAMPS.indexOf(a) + 1, 0, { ...a, id: 'jackfish-marsh-night', name: 'A · Night, under the Milky Way', time: 'night',
+    blurb: 'The same marsh-edge camp at night, with the darkest sky of the trip from the island mockup (B): the Milky Way over the wild rice. Stargazing will be Jackfish Bay\'s own task, in place of shore fishing.' });
+}
+
 // ---------- Newton Lake, as built in the game (app/js/newton.js) ----------
 if (typeof DUR === 'undefined') window.DUR = { focus: 25 * 60, short: 5 * 60, long: 15 * 60 };
 const FAKE_GAME = { phase: 'focus', running: true, paused: false, remain: 25 * 60 * 0.55, catch: 'walleye', dish: 'walleye' };
@@ -283,6 +291,14 @@ const PIPESTONE_CARDS = [
     blurb: 'Out on the open bay with a line out. On the left the wind-swept point, its pines bent away from the water and an eagle on the dead pine at the tip; the pelican island out in the middle; on the right the ledge camp on the mainland, thick woods climbing behind it and its jack pines leaning out over the face. Whitecaps, gulls, and spray off the boulder.' },
   { id: 'pipestone-task-cook', name: 'Cooking', time: 'dusk', ...gameCard(PipestoneCookScene, FAKE_GAME),
     blurb: 'The pan over the fire, from above, on the bare ledge: lichen in orange and green, moss in the cracks, a rain pool, blueberry and juniper, a few jack pine cones, and down the left side the edge of the ledge with the bay far below.' },
+  { id: 'pipestone-task-rock', name: 'Reading on the rock (Pipestone\'s own task)', time: 'day', ...gameCard(RockReadingScene, FAKE_GAME),
+    blurb: 'In place of shore fishing at Pipestone: walk down the shore from camp to the big boulder the glacier left at the water\'s edge, a jack pine leaning over it, and read. Out in the bay the pelican island; along the shore the ledge camp, small in its woods, smoke going up from the fire.' },
+  { id: 'pipestone-task-rock-break', name: 'Reading on the rock · the break', time: 'golden', ...gameCard(RockReadingScene, { ...FAKE_GAME, phase: 'short' }),
+    blurb: 'The break: the book face down on the rock beside you, arms round your knees, watching the bay. Now and then the pelicans glide past.' },
+  { id: 'pipestone-task-rock-rain', name: 'Reading on the rock in rain', time: 'day', wx: 'rain', ...gameCard(RockReadingScene, FAKE_GAME),
+    blurb: 'No shelter out on the rock: hood up and the book held in close.' },
+  { id: 'pipestone-task-rock-night', name: 'Reading on the rock at night', time: 'night', ...gameCard(RockReadingScene, FAKE_GAME),
+    blurb: 'At night a headlamp lights the page.' },
   { id: 'pipestone-task-cook-rain', name: 'Cooking in rain', time: 'day', wx: 'rain', ...gameCard(PipestoneCookScene, FAKE_GAME),
     blurb: 'Cooking in rain: the stove under the tarp, as at the other camps.' },
 ].map((c) => ({ stop: 2, lake: 'Pipestone Bay', ...c }));

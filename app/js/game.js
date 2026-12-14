@@ -17,8 +17,9 @@ const TIMER_STEPS = {
 };
 const VOL_STEPS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const TASKS = {
-  shoreFishing: { name: 'Shore fishing', blurb: 'Cast from the granite point and watch the bobber.', scene: 'fish', breakLabel: 'Walking back', fishing: 'shore', notAt: ['newton'] },
+  shoreFishing: { name: 'Shore fishing', blurb: 'Cast from the granite point and watch the bobber.', scene: 'fish', breakLabel: 'Walking back', fishing: 'shore', notAt: ['newton', 'pipestone'] },
   hammock: { name: 'Hammock reading', blurb: 'Lie back in the hammock between two red pines and read. Nap on the break.', scene: 'hammock', breakScene: 'hammock', breakLabel: 'Napping in the hammock', reads: true, at: ['newton'] },
+  rockReading: { name: 'Reading on the rock', blurb: 'Walk down the shore from camp to the big boulder at the water and read. Watch the bay on the break.', scene: 'rock', breakScene: 'rock', breakLabel: 'Watching the bay', reads: true, at: ['pipestone'] },
   canoeFishing: { name: 'Canoe fishing', blurb: 'Drift off the point with a line out and the loons for company.', scene: 'canoe', breakScene: 'canoe', breakLabel: 'Paddling back', fishing: 'canoe' },
   paddling: { name: 'Paddling', blurb: 'Paddle down the lake past islands and lily pads; drift on the break. One focus session takes you to the next portage or campsite.', scene: 'paddle', breakScene: 'paddle', breakLabel: 'Drifting', paddles: true },
   portaging: { name: 'Portaging', blurb: 'Carry over the portage in one focus session: canoe across, walk back, packs across. Rest on the trail, or at the put-in once you are over.', scene: 'portage', breakScene: 'portage', breakLabel: 'Resting', portages: true },
@@ -67,7 +68,7 @@ const game = {
   dish: undefined,     // cooking: the fish in the pan (null = potatoes and onions)
 };
 
-const SCENES = { camp: CampScene, fish: FishScene, canoe: CanoeScene, trail: TrailScene, cook: CookScene, paddle: PaddleScene, portage: PortageScene, landing: LandingScene, hammock: HammockScene };
+const SCENES = { camp: CampScene, fish: FishScene, canoe: CanoeScene, trail: TrailScene, cook: CookScene, paddle: PaddleScene, portage: PortageScene, landing: LandingScene, hammock: HammockScene, rock: RockReadingScene };
 // Each stop can bring its own scenes; anything it doesn't have comes from Fall Lake's.
 const STOP_SCENES = {
   newton: { camp: NewtonCampScene, canoe: NewtonCanoeScene, cook: NewtonCookScene },
@@ -400,7 +401,7 @@ function buildTaskList() {
   const ul = $('taskList');
   ul.innerHTML = '';
   for (const [id, t] of Object.entries(TASKS)) {
-    if (!taskHere(t)) continue;                                // Newton's hammock takes the place of shore fishing there
+    if (!taskHere(t)) continue;                                // Newton's hammock and Pipestone's rock take the place of shore fishing there
     const li = document.createElement('button');
     li.className = 'task';
     // trip-aware notes: where paddling will take you, and whether there's a portage to carry

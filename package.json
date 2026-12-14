@@ -8,7 +8,8 @@
     "start": "electron .",
     "camps": "electron . --test-camps",
     "serve": "node tools/serve.js",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win portable",
+    "dist:mac": "electron-builder --mac --publish never"
   },
   "license": "UNLICENSED",
   "type": "commonjs",
@@ -43,6 +44,29 @@
     },
     "portable": {
       "artifactName": "CanoeCamp-${version}-portable.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon-mac.png",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "notarize": false,
+      "artifactName": "CanoeCamp-${version}-mac.${ext}"
     }
   }
 }
