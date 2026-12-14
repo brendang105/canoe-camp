@@ -1076,11 +1076,13 @@ const CanoeScene = {
     const S = L.S, c = this.canoePos(t, game), wl = c.top + 7, wet = !!L.wx.rain;
     ctx.drawImage(layers.base.c, 0, 0);
     waterFX(ctx, L, t, this.water[0], this.water[1]);
-    // the campfire back at the point: a thread of smoke, and a glow after dark
-    if (wet) wetSmoke(ctx, L, CAMP_FIRE[0], CAMP_FIRE[1] - 1, t);
-    else smoke(ctx, L, CAMP_FIRE[0], CAMP_FIRE[1] - 2, t, 0.7);
-    if (L.glow > 0.3 && !wet) { ctx.fillStyle = 'rgba(255,150,60,0.8)'; ctx.fillRect(CAMP_FIRE[0], CAMP_FIRE[1] - 1, 1, 1); fireGlow(ctx, CAMP_FIRE[0], CAMP_FIRE[1] - 2, L, t, 0.25); }
+    // the campfire back at camp: a thread of smoke, and a glow after dark (a stop can put its camp elsewhere)
+    const [cfx, cfy] = this.campFire || CAMP_FIRE;
+    if (wet) wetSmoke(ctx, L, cfx, cfy - 1, t);
+    else smoke(ctx, L, cfx, cfy - 2, t, 0.7);
+    if (L.glow > 0.3 && !wet) { ctx.fillStyle = 'rgba(255,150,60,0.8)'; ctx.fillRect(cfx, cfy - 1, 1, 1); fireGlow(ctx, cfx, cfy - 2, L, t, 0.25); }
     this.drawLoons(ctx, L, t, dt || 0.08);
+    if (this.onWater) this.onWater(ctx, L, t);                     // a stop's own life on the water (Pipestone's whitecaps and gulls)
     castRipples(ctx, L, this.st);
     // canoe reflection and, while paddling, a wake
     ctx.fillStyle = rgba(S('#1c3324'), 0.4);

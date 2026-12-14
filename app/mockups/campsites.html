@@ -16,7 +16,7 @@
     h2 { margin: 10px 0 2px; font-size: 14px; letter-spacing: .15em; text-transform: uppercase; color: #e8b04a; }
     h2 small { color: #f3e3c3; opacity: .6; letter-spacing: .05em; text-transform: none; font-weight: normal; }
     #mapRow { display: flex; gap: 22px; align-items: center; padding: 8px 28px 0; }
-    #map { width: 480px; height: 300px; aspect-ratio: auto; flex: none; cursor: default; border: 3px solid #120b07; box-shadow: 0 0 0 2px #6b4a2a; }
+    #map { width: 360px; height: 340px; aspect-ratio: auto; flex: none; cursor: default; border: 3px solid #120b07; box-shadow: 0 0 0 2px #6b4a2a; }
     #map.over { cursor: pointer; }
     #mapInfo { max-width: 520px; }
     #mapInfo p { font-size: 13px; line-height: 1.6; opacity: .85; }
@@ -36,7 +36,7 @@
     </div>
   </header>
   <div id="mapRow">
-    <canvas id="map" width="240" height="150" title="Click a tent to see that stop's campsites"></canvas>
+    <canvas id="map" width="180" height="170" title="Click a tent to see that stop's campsites"></canvas>
     <div id="mapInfo">
       <h2 id="stopName">All stops</h2>
       <p id="stopNote">Click a tent on the map to see the campsites for that stop. Fall Lake shows the island camp already in the game. Click the same tent again, or the button, to see everything.</p>
@@ -50,6 +50,7 @@
   <script src="../js/scenes.js"></script>
   <script src="../js/portage.js"></script>
   <script src="../js/newton.js"></script>
+  <script src="../js/pipestone.js"></script>
   <script src="../js/trip.js"></script>
   <script src="../js/map.js"></script>
   <script src="campsites.js"></script>

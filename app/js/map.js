@@ -1,11 +1,13 @@
 'use strict';
 // The trip map: a hand-drawn chart of the route on old paper, in the same pixel style as the scenes.
-// Schematic, not a survey: Fall Lake runs east along the bottom, Newton Lake climbs north from
-// Newton Falls, Pipestone Bay runs on north into Basswood Lake, and Jackfish Bay lies parallel to the east,
-// joined to Pipestone Bay by the swamp portage. Your canoe sits wherever Trip says you are.
+// Drawn after the way the trip really goes, loosely (stretched a little east-west so the narrow lakes read):
+// from the landing on Fall Lake's south shore up the lake to the northeast, over Newton Falls, north up
+// narrow Newton Lake, over Pipestone Falls, around the point where Pipestone Bay jogs west, up its long arm
+// to the north, then over the swamp portage and back west into Jackfish Bay. Both bays open north into
+// Basswood Lake. Each camp is on a point. Your canoe sits wherever Trip says you are.
 
 const TripMap = (() => {
-  const MW = 240, MH = 150;
+  const MW = 180, MH = 170;
   const C = {
     paper: '#dcc89c', paperD: '#c9b082', paperL: '#e8d8b0', ink: '#3b2a1a', inkL: '#6a5236',
     water: '#86aab2', waterL: '#a8c6c8', shore: '#4f7684', forest: '#7d8a56', forestD: '#5e6a40',
@@ -13,37 +15,47 @@ const TripMap = (() => {
   };
   // lakes as chains of [x, y, half-width]; each pixel within the chain's width is water
   const LAKES = [
-    [[2, 142, 3], [16, 138, 5], [34, 132, 7], [52, 128, 6], [70, 123, 7], [88, 118, 6], [104, 112, 5], [116, 107, 3]],   // Fall Lake
-    [[58, 128, 3], [64, 138, 4], [68, 148, 3]],                                                      // a south arm of Fall
-    [[124, 100, 3], [127, 92, 5], [128, 84, 4], [127, 78, 2]],                                      // Newton Lake
-    [[127, 70, 2], [126, 64, 4], [124, 56, 6], [124, 46, 5], [126, 36, 6], [128, 26, 6], [130, 16, 8]],   // Pipestone Bay
-    [[56, 10, 6], [96, 14, 8], [130, 14, 9], [160, 18, 8], [190, 14, 10], [230, 10, 9], [246, 8, 9]],   // Basswood Lake (main body)
-    [[66, 2, 6], [100, -2, 8], [220, 0, 10]],
-    [[176, 20, 6], [174, 32, 5], [172, 42, 3]],                                                     // Jackfish Bay, north end
-    [[172, 50, 4], [176, 62, 6], [180, 76, 5], [178, 90, 4], [182, 102, 3], [184, 110, 2]],        // Jackfish Bay
-    [[36, 70, 4], [48, 66, 5]], [[82, 78, 3], [90, 82, 4]], [[200, 132, 4], [212, 136, 5]], [[146, 128, 4], [156, 132, 3]], [[214, 82, 3], [220, 90, 3]],   // lakes off the route
+    [[-4, 150, 6], [10, 153, 7], [26, 152, 8], [42, 150, 7], [54, 145, 6], [64, 141, 5], [72, 137, 4], [77, 133, 2]],   // Fall Lake
+    [[62, 143, 2], [72, 148, 3], [86, 152, 4], [100, 149, 5], [112, 144, 3]],                       // the bay east of the landing
+    [[78, 129, 2], [80, 125, 3], [80, 120, 4], [78, 115, 3], [78, 110, 3], [82, 105, 3], [85, 100, 2], [84, 94, 2]],   // Newton Lake
+    [[84, 91, 2], [82, 87, 3], [77, 83, 4], [70, 80, 4], [68, 76, 3], [75, 72, 5], [82, 68, 5], [89, 64, 6], [98, 56, 6],
+      [104, 49, 5], [106, 41, 4], [109, 35, 4], [116, 28, 5], [126, 20, 6], [138, 12, 7]],               // Pipestone Bay
+    [[86, 67, 2], [94, 71, 3], [100, 70, 2]], [[100, 55, 2], [110, 59, 3]], [[80, 108, 1.5], [86, 106, 2]],                      // Pipestone's side bays, and the cove by Newton's camp
+    [[96, 2, 6], [116, 7, 7], [138, 9, 9], [156, 7, 8], [172, 3, 9], [186, 5, 9]],                   // Basswood Lake
+    [[104, -7, 8], [176, -7, 10]], [[166, 18, 5], [168, 29, 6], [174, 37, 5], [186, 41, 6]],
+    [[97, 25, 4], [89, 23, 5], [82, 27, 7], [72, 31, 7], [62, 34, 7], [50, 34, 6], [38, 30, 5], [28, 24, 4], [18, 20, 3]],   // Jackfish Bay
+    [[87, 20, 3], [91, 11, 4], [96, 4, 5]],                                                          // ...and its way out into Basswood
+    [[120, 95, 4], [131, 99, 5]], [[134, 123, 4], [146, 119, 5], [152, 126, 4]], [[146, 70, 4], [156, 66, 5], [162, 74, 3]],   // lakes off the route
+    [[16, 95, 3], [26, 91, 4]], [[18, 60, 3], [28, 64, 4]], [[136, 50, 3], [142, 56, 3]], [[150, 148, 4], [164, 152, 5]], [[110, 113, 2], [112, 121, 3]],
   ];
-  const ISLANDS = [[52, 128, 2.5], [86, 119, 2], [160, 16, 3], [192, 13, 3.5], [110, 12, 2], [125, 42, 1.6], [177, 66, 2]];
+  // islands, and the points the camps sit on: [x, y, r] of land carved out of the water
+  const ISLANDS = [[28, 151, 2.2], [100, 149, 1.8], [140, 9, 3], [166, 4, 3.5], [176, 37, 2], [96, 58, 1.4], [46, 32, 1.6], [150, 121, 1.5],
+    [37, 146, 3.2], [84, 114, 2.6], [76, 78, 2.4], [66, 26, 3]];
   // the route through the map, one polyline per ROUTE segment (in the same order as trip.js)
   const PATHS = [
-    [[14, 138], [34, 132], [52, 126], [70, 123], [88, 117], [104, 111], [115, 106]],
-    [[115, 106], [119, 103], [124, 100]],
-    [[124, 100], [127, 90]],
-    [[127, 90], [128, 84], [127, 78]],
-    [[127, 78], [127, 74], [127, 70]],
-    [[127, 70], [125, 60]],
-    [[125, 60], [124, 52], [128, 48]],
-    [[128, 48], [140, 46], [152, 49], [162, 47], [171, 50]],
-    [[171, 50], [176, 62], [180, 74]],
+    [[40, 151], [48, 149], [56, 145], [64, 141], [72, 136], [77, 133]],
+    [[77, 133], [78, 131], [78, 128]],
+    [[78, 128], [80, 124], [80, 119], [80, 115]],
+    [[80, 115], [77, 111], [79, 107], [83, 103], [84, 95]],
+    [[84, 95], [85, 93], [84, 90]],
+    [[84, 90], [81, 86], [76, 83], [72, 81]],
+    [[72, 81], [69, 77], [74, 73], [82, 68], [90, 63], [98, 56], [104, 48], [106, 41], [108, 37]],
+    [[108, 37], [104, 34], [101, 30], [97, 27]],
+    [[97, 27], [90, 24], [82, 28], [72, 31], [66, 30]],
   ];
-  const CAMPS = [[10, 130], [135, 87], [115, 57], [188, 72]];       // tent markers, one per STOPS entry
+  const CAMPS = [[37, 141], [85, 110], [78, 75], [66, 23]];         // tent markers, one per STOPS entry
+  const FALLS = [[77, 131], [84, 92]];                              // white bars across the outlets
+  const SWAMP = [98, 28, 12, 9];                                    // tufts on the swamp portage: x, y, w, h
+  const COMPASS = [158, 99];
+  const LANDING = [44, 157];                                       // the put-in on Fall Lake's south shore
   // [text, x, y, align, ink]
   const LABELS = [
-    ['FALL LAKE', 76, 129], ['TO ELY', 4, 124], ['NEWTON', 136, 96], ['LAKE', 138, 102],
-    ['NEWTON FALLS', 114, 100, 'right', 1], ['80 RODS', 114, 93, 'right'],
-    ['PIPESTONE FALLS', 122, 72, 'right', 1], ['90 RODS', 122, 79, 'right'],
-    ['PIPESTONE', 116, 38, 'right'], ['BAY', 116, 44, 'right'], ['85 RODS', 140, 38],
-    ['JACKFISH', 188, 84], ['BAY', 188, 90], ['BASSWOOD LAKE', 58, 22],
+    ['FALL LAKE', 4, 134], ['TO ELY', 4, 158], ['LANDING', 48, 159],
+    ['NEWTON', 74, 112, 'right'], ['LAKE', 74, 118, 'right'],
+    ['NEWTON FALLS', 84, 129, 'left', 1], ['80 RODS', 84, 135],
+    ['PIPESTONE FALLS', 90, 91, 'left', 1], ['90 RODS', 90, 97],
+    ['PIPESTONE', 90, 50, 'right'], ['BAY', 90, 56, 'right'], ['85 RODS', 112, 39],
+    ['JACKFISH', 36, 40], ['BAY', 36, 46], ['BASSWOOD', 136, 22], ['LAKE', 136, 28],
   ];
   let base = null;                                    // the paper, water and labels, drawn once
 
@@ -91,16 +103,18 @@ const TripMap = (() => {
       px(g, x, y - 2, C.forest); rect(g, x - 1, y - 1, 3, 1, C.forest); px(g, x, y, C.forestD);
     }
     // the swamp between the bays: tufts
-    for (let i = 0; i < 26; i++) { const x = 134 + r() * 34, y = 42 + r() * 14; if (W_(x, y)) continue; px(g, x - 1, y - 1, C.swamp); px(g, x, y - 2, C.swamp); px(g, x + 1, y - 1, C.swamp); }
+    for (let i = 0; i < 26; i++) { const x = SWAMP[0] + r() * SWAMP[2], y = SWAMP[1] + r() * SWAMP[3]; if (W_(x, y)) continue; px(g, x - 1, y - 1, C.swamp); px(g, x, y - 2, C.swamp); px(g, x + 1, y - 1, C.swamp); }
+    // the landing: a little dock off the south shore
+    rect(g, LANDING[0], LANDING[1] - 1, 1, 3, C.ink); rect(g, LANDING[0] - 1, LANDING[1] + 2, 3, 1, C.inkL);
     // falls: white bars across the outlets
-    for (const [x, y] of [[119, 102], [127, 73]]) { rect(g, x - 2, y, 5, 1, '#f4efe0'); rect(g, x - 2, y + 2, 5, 1, '#f4efe0'); rect(g, x - 3, y + 1, 7, 1, C.shore); }
+    for (const [x, y] of FALLS) { rect(g, x - 2, y, 5, 1, '#f4efe0'); rect(g, x - 2, y + 2, 5, 1, '#f4efe0'); rect(g, x - 3, y + 1, 7, 1, C.shore); }
     // labels, each with a halo of paper so it reads over the trees and shoreline
     for (const [t, x, y, align = 'left', dark] of LABELS) {
       for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawText(g, t, x + ox, y + oy, C.paper, { shadow: null, align });
       drawText(g, t, x, y, dark ? C.ink : C.inkL, { shadow: null, align });
     }
     // compass
-    const cx = 222, cy = 50;
+    const [cx, cy] = COMPASS;
     line(g, cx, cy - 9, cx, cy + 7, C.ink); line(g, cx - 6, cy, cx + 6, cy, C.inkL);
     for (let k = 1; k < 5; k++) { line(g, cx - k / 2, cy - 9 + k * 2, cx + k / 2, cy - 9 + k * 2, C.ink); }
     drawText(g, 'N', cx - 1, cy - 16, C.ink, { shadow: null });

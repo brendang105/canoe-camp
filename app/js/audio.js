@@ -295,9 +295,10 @@ const Ambience = (() => {
     }
     if (rain) {
       m.fire = 0; m.crackle = 0;                                  // the fire's out
-      const sheltered = place === 'cook' || place === 'camp' || place === 'hammock';   // under a tarp
+      const sheltered = !x.open && (place === 'cook' || place === 'camp' || place === 'hammock');   // under a tarp (Pipestone's ledge has none)
       m.rain = sheltered ? 0.5 : 0.8; m.tarp = sheltered ? 0.55 : 0; m.wind += 0.1; m.loons *= 0.3;
     }
+    m.wind += x.wind || 0;                                        // an exposed spot: Pipestone's open bay
     if (fog) { m.wind *= 0.45; m.loons *= 1.5; }
     const birdRate = { night: 0, dawn: 9, day: 4, golden: 2, dusk: 0.6 }[tod] * (s.scene === 'trail' || place === 'portage' ? 1.6 : place === 'cook' ? 0.6 : 1);
     if (rain) m.frogs *= 0.5;

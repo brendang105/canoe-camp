@@ -69,7 +69,10 @@ const game = {
 
 const SCENES = { camp: CampScene, fish: FishScene, canoe: CanoeScene, trail: TrailScene, cook: CookScene, paddle: PaddleScene, portage: PortageScene, landing: LandingScene, hammock: HammockScene };
 // Each stop can bring its own scenes; anything it doesn't have comes from Fall Lake's.
-const STOP_SCENES = { newton: { camp: NewtonCampScene, canoe: NewtonCanoeScene, cook: NewtonCookScene } };
+const STOP_SCENES = {
+  newton: { camp: NewtonCampScene, canoe: NewtonCanoeScene, cook: NewtonCookScene },
+  pipestone: { camp: PipestoneCampScene, canoe: PipestoneCanoeScene, cook: PipestoneCookScene },
+};
 let campPreview = null;                                      // test only: a stop index to look at; never moves you on the trip
 const stopHere = () => (campPreview != null ? STOPS[campPreview] : Trip.stop).id;
 const sceneFor = (key) => (STOP_SCENES[stopHere()] || {})[key] || SCENES[key];

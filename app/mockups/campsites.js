@@ -3,16 +3,7 @@
 // Throwaway: nothing in the game loads this file.
 
 // fireRing, campFire, fireAfter, sitter, flyer and needleFloor come from app/js/newton.js
-// whitecaps out on an open bay: they build, break and fade
-function whitecaps(ctx, L, t) {
-  const cap = rgba(L.S('#f0f4f6'), 0.85);
-  for (let i = 0; i < 26; i++) {
-    const ph = (t * 0.25 + hashF(i)) % 1, y = 104 + Math.floor(hashF(i * 3.7) * 70), x = 150 + hashF(i * 1.9) * 180 - (y - 104) * 0.5 + ph * 6;
-    if (ph > 0.55) continue;
-    ctx.fillStyle = cap; ctx.fillRect(Math.round(x), y, 1 + Math.round(Math.sin(Math.PI * ph / 0.55) * (2 + (y - 104) / 18)), 1);
-  }
-}
-const loopX = (t, speed, x0, x1, off = 0) => x0 + ((((t * speed + off) % (x1 - x0)) + (x1 - x0)) % (x1 - x0));
+// whitecaps, loopX, merganser, perchedEagle, gulls and pelicanLine come from app/js/pipestone.js
 
 // ---------- wildlife ----------
 // moose drawn from pixel maps, facing right: B body, L light along the back, D shadow, E ear
@@ -68,16 +59,6 @@ function moose(ctx, L, x, y, dir, t, calf) {
   }
   ctx.fillStyle = rgba(L.S('#dfe8ee'), 0.3); ctx.fillRect(x - 3, y + 1, 9, 1);
 }
-function merganser(ctx, L, x, y, lead) {
-  const S = (h) => L.S(h, 0.2);
-  if (lead) { rect(ctx, x, y - 2, 6, 2, S('#8a8a8a')); rect(ctx, x + 5, y - 4, 2, 2, S('#a04a2a')); px(ctx, x + 4, y - 4, S('#a04a2a')); px(ctx, x + 7, y - 3, S('#c86a3a')); }
-  else { rect(ctx, x, y - 1, 3, 1, S('#7a6a5a')); px(ctx, x + 2, y - 2, S('#8a5a3a')); }
-  ctx.fillStyle = rgba(L.S('#dfe8ee'), 0.3); ctx.fillRect(x - (lead ? 4 : 2), y, lead ? 3 : 2, 1);
-}
-function perchedEagle(ctx, L, x, y) {
-  const S = (h) => L.S(h, 0.3);
-  rect(ctx, x, y, 3, 5, S('#3a2a20')); rect(ctx, x, y - 2, 3, 2, S('#f0ece0')); px(ctx, x + 3, y - 1, S('#d8a838')); px(ctx, x + 1, y + 5, S('#d8a838'));
-}
 function beaverWake(ctx, L, x, y) {
   ctx.fillStyle = L.S('#3a2a20'); ctx.fillRect(Math.round(x), y - 1, 4, 1); ctx.fillRect(Math.round(x) + 3, y - 2, 2, 1);
   ctx.fillStyle = rgba(L.S('#e4ecf4'), 0.35);
@@ -115,53 +96,7 @@ const CAMPS = [
     draw: (ctx, layers, L, t) => CampScene.draw(ctx, layers, L, t, {}, 1 / 12),
   },
   {
-    id: 'pipestone-ledge', stop: 2, lake: 'Pipestone Bay', name: 'Ledge camp (chosen) with the open bay', time: 'dawn',
-    blurb: 'The ledge camp (was Newton A) with Pipestone A\'s open water behind it: the tent on a granite shelf high above the bay, and the bay opening wide to a low far shore and a real horizon, with whitecaps out on the water and gulls overhead. Jack pines lean out over the edge, and a merganser leads her ducklings past below.',
-    water: [101, 180],
-    build(L) {
-      setRim(L);
-      const S = L.S, HZ = 100, base = makeLayer(), back = makeLayer(), front = makeLayer(), r = rng(11);
-      // Pipestone A's open bay: a low far shore in two pieces, and open water to the horizon between them
-      drawSky(base.x, L, HZ + 1); drawCelestial(base.x, L); drawClouds(base.x, L, 4, 72, 17);
-      ridge(base.x, L, 9, HZ, 88, 95, 0.9);
-      farShore(base.x, L, rng(51), 0, 150, HZ + 1, 3, 8, 0.72);
-      farShore(base.x, L, rng(52), 222, 252, HZ + 1, 2, 5, 0.78);
-      mistBand(base.x, L, HZ - 10, 11, 0.3);
-      drawWater(base.x, L, HZ + 2, 13);
-      reflect(base.x, base.c, HZ + 1, L, 0.4);
-      const b = back.x;
-      const top = (x) => 126 + Math.sin(x * 0.05) * 2 + Math.max(0, x - 196) * 0.5;
-      granite(b, S, r, 0, 238, top, H, { slope: 0.15 });
-      for (let x = 226; x < 238; x++) for (let y = Math.round(top(x)); y < H; y++) if (r() < 0.6) px(b, x, y, S('#3a363e'));   // the face dropping to the water
-      pineTree(b, S, r, { x: 222, base: Math.round(top(222)) + 1, h: 92, tw: 2, lean: 0.45, spread: 1.2, low: 0.5, clumps: 9 });
-      pineTree(b, S, r, { x: 200, base: Math.round(top(200)) + 1, h: 64, tw: 2, lean: 0.25, spread: 1, low: 0.5, clumps: 7 });
-      spruceTree(b, S, r, { x: 4, base: 130, h: 70, w: 13, phase: 1 });
-      bush(b, S, r, 30, 130, 20, 7); tuft(b, S, r, 112, 132, 4, 4); tuft(b, S, r, 188, 134, 3, 3);
-      drawTent(b, S, 12, 162, 80, 40);
-      duluthPack(b, S, 96, 164);
-      fireRing(b, front.x, L, 156, 160, 0.7);
-      stone(b, S, r, 126, 158, 16, 7);
-      groundCanoe(b, S, 186, 176, 64);
-      frameFoliage(front.x, L, rng(5), true, false);
-      return Object.assign({ base, back, front }, buildOverlays(L));
-    },
-    draw(ctx, layers, L, t) {
-      ctx.drawImage(layers.base.c, 0, 0);
-      waterFX(ctx, L, t, 101, 180);
-      whitecaps(ctx, L, t);
-      if (!L.night) for (let k = 0; k < 2; k++) flyer(ctx, L.S('#eef0f2'), loopX(t, 9 + k * 3, -20, 340, k * 150), 40 + k * 14 + Math.sin(t + k) * 3, t + k, 4, L.S('#8a9098'));   // gulls
-      const mx = 330 - loopX(t, 4, 0, 140);
-      merganser(ctx, L, mx, 160, true); for (let k = 1; k <= 4; k++) merganser(ctx, L, mx + 6 + k * 5, 160 + (k % 2), false);
-      ctx.drawImage(layers.back.c, 0, 0);
-      campFire(ctx, L, t, 156, 160, 0.7);
-      sitter(ctx, L, 118, 133, t);
-      ctx.drawImage(layers.front.c, 0, 0);
-      fireAfter(ctx, L, t, 156, 160, 0.7);
-      finishScene(ctx, layers, L, t, this.water);
-    },
-  },
-  {
-    id: 'pipestone-point', stop: 2, lake: 'Pipestone Bay', name: 'A · Wind-swept point', time: 'golden',
+    id: 'pipestone-point', stop: 2, lake: 'Pipestone Bay', name: 'The wind-swept point (now seen from the canoe)', time: 'golden',
     blurb: 'An exposed granite point with the bay opening wide: the first camp with a real horizon. The pines are bent away from the open water, there are whitecaps out on the bay and gulls overhead. The tent hides behind a boulder, and an eagle watches from a dead pine at the tip.',
     water: [101, 180],
     build(L) {
@@ -336,6 +271,23 @@ const NEWTON_CARDS = [
 ].map((c) => ({ stop: 1, lake: 'Newton Lake', ...c }));
 CAMPS.splice(CAMPS.findIndex((c) => c.stop > 1), 0, ...NEWTON_CARDS);
 
+// ---------- Pipestone Bay, as built in the game (app/js/pipestone.js) ----------
+const PIPESTONE_CARDS = [
+  { id: 'pipestone-camp', name: 'Camp (in the game)', time: 'dawn', ...gameCard(PipestoneCampScene, 'idle'),
+    blurb: 'The ledge camp high over the open bay, with all four additions: the islands out in the bay with pelicans resting and now and then gliding past; lichen, moss, blueberry, juniper, a rain pool and the glacier\'s boulder on the rock; laundry on the line, life jackets drying, split wood and the coffee pot; and the big jack pine framing the right side.' },
+  { id: 'pipestone-camp-rain', name: 'Camp in rain', time: 'day', wx: 'rain', ...gameCard(PipestoneCampScene, 'idle'),
+    blurb: 'No tarp on the bare ledge: you sit it out in your rain gear, hood up, the fire down to wet embers. The laundry comes in.' },
+  { id: 'pipestone-camp-night', name: 'Long break · night at camp', time: 'night', ...gameCard(PipestoneCampScene, 'sleep'),
+    blurb: 'The long break: asleep in the tent, the fire burned down low.' },
+  { id: 'pipestone-task-canoe', name: 'Canoe fishing', time: 'golden', ...gameCard(PipestoneCanoeScene, FAKE_GAME),
+    blurb: 'Out on the open bay with a line out. On the left the wind-swept point, its pines bent away from the water and an eagle on the dead pine at the tip; the pelican island out in the middle; on the right the ledge camp on the mainland, thick woods climbing behind it and its jack pines leaning out over the face. Whitecaps, gulls, and spray off the boulder.' },
+  { id: 'pipestone-task-cook', name: 'Cooking', time: 'dusk', ...gameCard(PipestoneCookScene, FAKE_GAME),
+    blurb: 'The pan over the fire, from above, on the bare ledge: lichen in orange and green, moss in the cracks, a rain pool, blueberry and juniper, a few jack pine cones, and down the left side the edge of the ledge with the bay far below.' },
+  { id: 'pipestone-task-cook-rain', name: 'Cooking in rain', time: 'day', wx: 'rain', ...gameCard(PipestoneCookScene, FAKE_GAME),
+    blurb: 'Cooking in rain: the stove under the tarp, as at the other camps.' },
+].map((c) => ({ stop: 2, lake: 'Pipestone Bay', ...c }));
+CAMPS.splice(CAMPS.findIndex((c) => c.stop > 2), 0, ...PIPESTONE_CARDS);
+
 // mirrored() in portage.js always flips; this version flips only when asked
 const _mirrored = mirrored;
 // eslint-disable-next-line no-global-assign
@@ -369,8 +321,8 @@ function pick(i) {
   cards.forEach((card) => { card.sec.hidden = picked !== null && card.c.stop !== picked; });
   const n = cards.filter((c) => !c.sec.hidden).length;
   stopName.textContent = picked === null ? 'All stops' : STOP_NAMES[picked];
-  stopNote.textContent = picked === null ? 'Click a tent on the map to see the campsites for that stop. Fall Lake and Newton Lake show the camps already in the game. Click the same tent again, or the button, to see everything.'
-    : picked === 0 ? 'The first camp, the one the game has now. Click another tent to compare.' : picked === 1 ? 'Newton Lake as it is in the game: its camp and its tasks. Click another tent to compare.' : `${n} campsite ideas for ${STOP_NAMES[picked]}. Click another tent to compare, or the same one again to see every stop.`;
+  stopNote.textContent = picked === null ? 'Click a tent on the map to see the campsites for that stop. Fall Lake, Newton Lake and Pipestone Bay show the camps already in the game. Click the same tent again, or the button, to see everything.'
+    : picked === 0 ? 'The first camp, the one the game has now. Click another tent to compare.' : picked === 1 ? 'Newton Lake as it is in the game: its camp and its tasks. Click another tent to compare.' : picked === 2 ? 'Pipestone Bay as it is in the game, and the wind-swept point mockup that is now seen from the canoe. Click another tent to compare.' : `${n} campsite ideas for ${STOP_NAMES[picked]}. Click another tent to compare, or the same one again to see every stop.`;
   showAll.hidden = picked === null;
 }
 mapCv.addEventListener('mousemove', (ev) => { hover = campAt(ev); mapCv.classList.toggle('over', hover !== null); });
