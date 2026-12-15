@@ -59,7 +59,7 @@ const Ambience = (() => {
     chain(verb, gain(0.55), master);
     noise = noiseBuffer(6, false);
     brown = noiseBuffer(8, true);
-    for (const k of ['wind', 'water', 'rain', 'tarp', 'fire', 'stove', 'sizzle', 'crickets', 'birds', 'loons', 'owl', 'paddle', 'falls', 'steps', 'frogs']) { bus[k] = gain(0); bus[k].connect(master); }
+    for (const k of ['wind', 'water', 'rain', 'tarp', 'fire', 'stove', 'sizzle', 'crickets', 'birds', 'loons', 'owl', 'paddle', 'falls', 'steps', 'frogs', 'thunder']) { bus[k] = gain(0); bus[k].connect(master); }
     for (const k of ['birds', 'loons', 'owl', 'paddle', 'frogs']) bus[k].connect(verb);
     // falls: a deep roar under a hiss of spray, swelling a little now and then
     env.falls = gain(0.8);
@@ -138,6 +138,16 @@ const Ambience = (() => {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     if (pan) chain(s, filter(type, freq, q), g, panner(pan), out); else chain(s, filter(type, freq, q), g, out);
     s.start(t, R() * (noise.duration - 1), dur + 0.05);
+  }
+  // A long noise swell for thunder: it fades in over a moment and rolls away; the buffer always holds all of it
+  function rumble(t, dur, amp, type, freq, pan = 0) {
+    const s = ac.createBufferSource(); s.buffer = noise;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(amp, t + Math.min(0.12, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    chain(s, filter(type, freq, 0.7), g, panner(pan), bus.thunder);
+    s.start(t, R() * Math.max(0, noise.duration - dur - 0.2), dur + 0.05);
   }
   // A whistled note following frequency points [[dt, hz], ...]; harmonics add a reedy edge.
   function tone(t, pts, amp, out, { pan = 0, vib = 0, vibRate = 5.5, harm = 0, attack = 0.02, release = 0.06 } = {}) {
@@ -271,7 +281,7 @@ const Ambience = (() => {
     const h = s.hour;
     const tod = h >= 22 || h < 4.8 ? 'night' : h < 7.5 ? 'dawn' : h < 18.5 ? 'day' : h < 20.5 ? 'golden' : 'dusk';
     const rain = s.wx === 'rain', fog = s.wx === 'fog';
-    const m = { wind: 0.35, water: 0.15, rain: 0, tarp: 0, fire: 0, crackle: 0, stove: 0, sizzle: 0, crickets: 0, birds: 0, loons: 0, owl: 0, paddle: false, falls: 0, steps: 0, frogs: 0 };
+    const m = { wind: 0.35, water: 0.15, rain: 0, tarp: 0, fire: 0, crackle: 0, stove: 0, sizzle: 0, crickets: 0, birds: 0, loons: 0, owl: 0, paddle: false, falls: 0, steps: 0, frogs: 0, thunder: 0 };
     const x = s.extra || {};
     const place = (s.scene || '').split('-')[0];
     const cooking = place === 'cook' && s.phase === 'focus' && s.running;
@@ -285,7 +295,7 @@ const Ambience = (() => {
       case 'fish': m.wind = 0.4; m.water = 0.55; m.loons = 1; break;
       case 'canoe': m.wind = 0.34; m.water = 0.7; m.loons = 1.6; m.paddle = s.phase === 'short'; m.falls = (x.falls || 0) * 0.75; break;
       case 'hammock': m.wind = 0.45; m.water = 0.22; m.loons = 0.8; break;
-      case 'rock': m.wind = 0.42; m.water = 0.45; m.loons = 0.8; break;       // reading on the rock at the water's edge
+      case 'storm': m.wind = 0.5; m.water = 0.5; m.loons = 0.2; m.thunder = x.thunder || 0; break;   // sitting out the storm on Pipestone's ledge
       case 'paddle': m.wind = 0.42; m.water = 0.6; m.loons = 1.6; m.paddle = s.phase === 'focus' && s.running; break;
       case 'trail': m.wind = 0.55; m.water = 0.08; m.loons = 0.3; break;
       case 'cook':
@@ -296,12 +306,13 @@ const Ambience = (() => {
     }
     if (rain) {
       m.fire = 0; m.crackle = 0;                                  // the fire's out
-      const sheltered = !x.open && (place === 'cook' || place === 'camp' || place === 'hammock');   // under a tarp (Pipestone's ledge has none)
+      const sheltered = !x.open && (place === 'cook' || place === 'camp' || place === 'hammock' || place === 'storm');   // under a tarp (Pipestone's camp has none)
       m.rain = sheltered ? 0.5 : 0.8; m.tarp = sheltered ? 0.55 : 0; m.wind += 0.1; m.loons *= 0.3;
     }
     m.wind += x.wind || 0;                                        // an exposed spot: Pipestone's open bay
     if (fog) { m.wind *= 0.45; m.loons *= 1.5; }
     const birdRate = { night: 0, dawn: 9, day: 4, golden: 2, dusk: 0.6 }[tod] * (s.scene === 'trail' || place === 'portage' ? 1.6 : place === 'cook' ? 0.6 : 1);
+    if (x.frogs) m.frogs = x.frogs;                               // a marshy spot: Jackfish Bay's green frogs
     if (rain) m.frogs *= 0.5;
     m.steps = x.steps || 0; m.creak = !!x.creak; m.surface = x.bog ? 'boards' : s.scene === 'portage-pipestone' ? 'roots' : 'duff';
     m.walkOff = x.walkOff || 0; m.slap = x.slap || 0;
@@ -326,6 +337,13 @@ const Ambience = (() => {
       while (next.drop < ahead) { burst(next.drop, 0.01, 0.04 + R() * 0.12, 'bandpass', 2600 + R() * 4000, 2, bus.rain, (R() - 0.5) * 1.6); next.drop += expo(1 / 35); }
       while (next.tap < ahead) { burst(next.tap, 0.035, 0.4 + R() * 0.9, 'bandpass', 650 + R() * 700, 2.2, bus.tarp, (R() - 0.5) * 1.2); next.tap += expo(1 / 30); }
     } else { next.drop = next.tap = ahead; }
+    if (m.thunder > 0) while ((next.thunder ??= now + 3) < ahead) {                             // thunder: a crack when it's close, then the long roll
+      const t = next.thunder, a = m.thunder;
+      if (a > 0.6 && R() < 0.4) rumble(t, 0.3, 0.3, 'bandpass', 700 + R() * 600, (R() - 0.5) * 0.6);
+      rumble(t + 0.05, 2.6 + R() * 1.4, 0.9 * a, 'lowpass', 110 + R() * 70, (R() - 0.5) * 0.8);
+      rumble(t + 0.7 + R() * 0.9, 2.2 + R() * 1.6, 0.6 * a, 'lowpass', 80 + R() * 40, (R() - 0.5) * 0.8);
+      next.thunder = t + (8 + R() * 14) / a;
+    } else next.thunder = null;
     if (m.sizzle > 0) {
       while (next.pops < ahead) { burst(next.pops, 0.003, 0.2 + R() * 0.4, 'highpass', 5500 + R() * 3000, 0.7, bus.sizzle, (R() - 0.5) * 0.4); next.pops += expo(1 / 24); }
       while (next.flutter < ahead) { env.sizzle.gain.setTargetAtTime(0.35 + R() * 0.65, next.flutter, 0.04); next.flutter += 0.07 + R() * 0.12; }
@@ -410,6 +428,7 @@ const Ambience = (() => {
       bus.birds.gain.setTargetAtTime(1, now, fade); bus.loons.gain.setTargetAtTime(1, now, fade); bus.owl.gain.setTargetAtTime(1, now, fade);
       bus.paddle.gain.setTargetAtTime(m.paddle ? 1.5 * paddleVol(state) : 0, now, 0.3);
       bus.falls.gain.setTargetAtTime(m.falls, now, 1.5);
+      bus.thunder.gain.setTargetAtTime(m.thunder > 0 ? 1 : 0, now, 1.5);
       bus.steps.gain.setTargetAtTime(m.steps > 0 ? 1 : 0, now, 0.2);
       bus.frogs.gain.setTargetAtTime(m.frogs > 0 || m.slap ? 1 : 0, now, fade);
       schedule(m, now);

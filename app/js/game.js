@@ -17,9 +17,10 @@ const TIMER_STEPS = {
 };
 const VOL_STEPS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const TASKS = {
-  shoreFishing: { name: 'Shore fishing', blurb: 'Cast from the granite point and watch the bobber.', scene: 'fish', breakLabel: 'Walking back', fishing: 'shore', notAt: ['newton', 'pipestone'] },
+  shoreFishing: { name: 'Shore fishing', blurb: 'Cast from the granite point and watch the bobber.', scene: 'fish', breakLabel: 'Walking back', fishing: 'shore', notAt: ['newton', 'pipestone', 'jackfish'] },
   hammock: { name: 'Hammock reading', blurb: 'Lie back in the hammock between two red pines and read. Nap on the break.', scene: 'hammock', breakScene: 'hammock', breakLabel: 'Napping in the hammock', reads: true, at: ['newton'] },
-  rockReading: { name: 'Reading on the rock', blurb: 'Walk down the shore from camp to the big boulder at the water and read. Watch the bay on the break.', scene: 'rock', breakScene: 'rock', breakLabel: 'Watching the bay', reads: true, at: ['pipestone'] },
+  stormWatch: { name: 'Sitting out the storm', blurb: 'A thunderstorm is coming across the bay. Rig the tarp on the ledge and sit it out with a hot drink. On the break the storm moves off.', scene: 'storm', breakScene: 'storm', breakLabel: 'The storm moving off', still: true, at: ['pipestone'] },
+  stargazing: { name: 'Stargazing', blurb: 'Lie back on a pad on the grassy rise and watch the sky over the wild rice: the Milky Way, and a meteor now and then. Northern lights on the break. Best on a clear night.', scene: 'stars', breakScene: 'stars', breakLabel: 'Sitting up with a mug', still: true, at: ['jackfish'] },
   canoeFishing: { name: 'Canoe fishing', blurb: 'Drift off the point with a line out and the loons for company.', scene: 'canoe', breakScene: 'canoe', breakLabel: 'Paddling back', fishing: 'canoe' },
   paddling: { name: 'Paddling', blurb: 'Paddle down the lake past islands and lily pads; drift on the break. One focus session takes you to the next portage or campsite.', scene: 'paddle', breakScene: 'paddle', breakLabel: 'Drifting', paddles: true },
   portaging: { name: 'Portaging', blurb: 'Carry over the portage in one focus session: canoe across, walk back, packs across. Rest on the trail, or at the put-in once you are over.', scene: 'portage', breakScene: 'portage', breakLabel: 'Resting', portages: true },
@@ -68,11 +69,12 @@ const game = {
   dish: undefined,     // cooking: the fish in the pan (null = potatoes and onions)
 };
 
-const SCENES = { camp: CampScene, fish: FishScene, canoe: CanoeScene, trail: TrailScene, cook: CookScene, paddle: PaddleScene, portage: PortageScene, landing: LandingScene, hammock: HammockScene, rock: RockReadingScene };
+const SCENES = { camp: CampScene, fish: FishScene, canoe: CanoeScene, trail: TrailScene, cook: CookScene, paddle: PaddleScene, portage: PortageScene, landing: LandingScene, hammock: HammockScene, storm: StormScene, stars: StargazingScene };
 // Each stop can bring its own scenes; anything it doesn't have comes from Fall Lake's.
 const STOP_SCENES = {
   newton: { camp: NewtonCampScene, canoe: NewtonCanoeScene, cook: NewtonCookScene },
   pipestone: { camp: PipestoneCampScene, canoe: PipestoneCanoeScene, cook: PipestoneCookScene },
+  jackfish: { camp: JackfishCampScene, canoe: JackfishCanoeScene, cook: JackfishCookScene },
 };
 let campPreview = null;                                      // test only: a stop index to look at; never moves you on the trip
 const stopHere = () => (campPreview != null ? STOPS[campPreview] : Trip.stop).id;
@@ -227,7 +229,7 @@ function chime() {
 setInterval(() => {
   const { scene, mode, hour } = currentScene();
   Ambience.update({ scene: scene.id, mode, phase: game.phase, running: game.running && !game.paused, hour: activeHour(hour),
-    wx: activeWeather(), vol: settings.ambience, paddleVol: settings.paddle, clock: tSec, visible: !document.hidden, extra: scene.audio ? scene.audio(game) : null });
+    wx: scene.wx || activeWeather(), vol: settings.ambience, paddleVol: settings.paddle, clock: tSec, visible: !document.hidden, extra: scene.audio ? scene.audio(game) : null });
 }, 250);
 
 // ---------- lighting + layer cache ----------
@@ -273,7 +275,7 @@ function drawHUD(ctx, L, t) {
   const title = game.phase === 'short' ? 'Break' : game.phase === 'long' ? 'Long break' : task.name;
   let sub;
   if (game.phase === 'focus' || game.phase === 'ready') sub = `Focus ${Math.min(game.count + 1, cycleLen())}/${cycleLen()}` + (task.cooks && game.dish !== undefined ? ` · ${dishName(game.dish)}` : '') + (task.paddles ? ` · ${paddleWhere()}` : '') + (task.portages ? ` · ${portageWhere()}` : '');
-  else if (game.phase === 'short') sub = task.portages ? portageRest() : task.reads ? task.breakLabel : `${task.breakLabel} · ${task.cooks ? dishName(game.catch) : task.paddles ? fmtKm(game.km) + ' paddled' : game.catch ? FISH[game.catch].name + ' ' + fmtIn(game.catchIn) : 'skunked'}`;
+  else if (game.phase === 'short') sub = task.portages ? portageRest() : task.reads || task.still ? task.breakLabel : `${task.breakLabel} · ${task.cooks ? dishName(game.catch) : task.paddles ? fmtKm(game.km) + ' paddled' : game.catch ? FISH[game.catch].name + ' ' + fmtIn(game.catchIn) : 'skunked'}`;
   else sub = 'Night at camp';
   if (game.phase === 'ready') sub = 'Ready · ' + sub;
   const timeStr = fmt(game.phase === 'ready' ? DUR.focus : game.remain);
@@ -351,7 +353,7 @@ function frame() {
   if (document.hidden) return;
   tSec += dt;
   const { scene, mode, hour } = currentScene();
-  const L = getLight(activeHour(hour), activeWeather());
+  const L = getLight(activeHour(hour), scene.wx || activeWeather());   // a scene can bring its own weather (Pipestone's storm)
   const layers = getLayers(scene, L);
   if (scene.update) scene.update(dt, game.running && game.phase === 'focus' && !game.paused);
   scene.draw(ctx, layers, L, tSec, mode || game, dt);           // camp scenes get their mode ('idle' or 'sleep'), the rest the game
@@ -375,7 +377,7 @@ const UI = {
     $('btnJournal').hidden = !home || !!this.panel;
     $('mapPanel').hidden = this.panel !== 'map';
     $('btnMap').hidden = !home || !!this.panel;
-    $('taskControls').hidden = home;
+    $('taskControls').hidden = home || !!this.panel;                    // settings can open over a task; the bar steps aside
     $('startBtn').hidden = home || game.phase !== 'ready';
     $('startBtn').textContent = `Start focus ${Math.min(game.count + 1, cycleLen())}/${cycleLen()}`;
     $('pauseBtn').textContent = game.paused ? 'Resume' : 'Pause';
@@ -546,6 +548,7 @@ function wireUI() {
   $('pauseBtn').onclick = Actions.togglePause;
   $('skipBtn').onclick = Actions.skip;
   $('campBtn').onclick = Actions.home;
+  $('taskSettingsBtn').onclick = () => UI.open('settings');
   $('paddleOnBtn').onclick = Actions.paddleOn;
   $('btnMini').onclick = () => Desk.toggleMini();
   $('btnMin').onclick = () => Desk.minimize();

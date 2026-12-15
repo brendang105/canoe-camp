@@ -221,11 +221,19 @@ function granite(ctx, S, r, x0, x1, top, bottom, o = {}) {
   }
   for (let x = x0; x < x1; x++) {
     const t0 = Math.round(top(x));
+    if (t0 >= bottom) continue;                                                   // no rock in this column
     px(ctx, x, t0, r() < 0.5 ? mo : gL);
     if (r() < 0.3) px(ctx, x, t0 + 1, mo);
     for (let y = Math.max(t0, wl - 3); y < Math.min(bottom, wl); y++) px(ctx, x, y, y >= wl - 1 || r() < 0.5 ? wet : dark);   // wet at the waterline
   }
 }
+// A low rock seen across the water (an island, a point) as textured granite, not striped columns.
+// tops[i] is the rock's top at x0 + i (undefined where there's none); the waterline is at `bottom`.
+function rockBand(ctx, S, x0, tops, bottom, depth, seed) {
+  granite(ctx, S, rng(seed), x0, x0 + tops.length, (x) => tops[x - x0] ?? bottom, bottom, { depth, wet: bottom + 2 });
+}
+// stands in for the old per-column colour pick, so each scene's random sequence (and its trees) stays the same
+const rockSkip = (r) => r() < 0.3 || r();
 // Foam and spray in the pool below a fall, and mist rising off it. One state object per scene.
 function poolFX(ctx, L, fx, x0, x1, y, dt, t, amount = 1) {
   if (!fx.foam) { fx.foam = []; fx.mist = []; }

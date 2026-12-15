@@ -5,87 +5,7 @@
 // fireRing, campFire, fireAfter, sitter, flyer and needleFloor come from app/js/newton.js
 // whitecaps, loopX, merganser, perchedEagle, gulls and pelicanLine come from app/js/pipestone.js
 
-// ---------- wildlife ----------
-// moose drawn from pixel maps, facing right: B body, L light along the back, D shadow, E ear
-const MOOSE_MAP = [
-  '..................EE......',
-  '..............LL.EBE......',
-  '........LLLLLLBBLLBBB.....',
-  '....LLLLBBBBBBBBBBBBBB....',
-  '...LBBBBBBBBBBBBBBBBBBBB..',
-  '...BBBBBBBBBBBBBBBBB.BBBBB',
-  '...BBBBBBBBBBBBBBBBB..BBBD',
-  '...BBBBBBBBBBBBBBBBB...DD.',
-  '...DBBBBBBBBBBBBBBBD.D....',
-  '....DDBBBBBBBBBBBDDD.D....',
-  '....BD.BD.....BD.BD.......',
-  '....BD.BD.....BD.BD.......',
-  '....BD.BD.....BD.BD.......',
-];
-const CALF_MAP = [
-  '...........E...',
-  '....LLLLLL.BB..',
-  '...LBBBBBBBBBBB',
-  '...BBBBBBBBB.BB',
-  '...BBBBBBBBB...',
-  '...DDBBBBBDD...',
-  '....D.D..D.D...',
-  '....D.D..D.D...',
-];
-function moose(ctx, L, x, y, dir, t, calf) {
-  const S = (h) => L.S(h, 0.2), map = calf ? CALF_MAP : MOOSE_MAP, w = map[0].length;
-  const col = { B: S(calf ? '#6a4a32' : '#3a2a22'), E: S(calf ? '#6a4a32' : '#3a2a22'), L: S(calf ? '#9a7656' : '#6a5040'), D: S('#1e150e') };
-  const chew = !calf && (t % 6) > 5;                         // a nod now and then
-  x = Math.round(x - w / 2); y = Math.round(y);
-  map.forEach((row, r) => {
-    for (let c = 0; c < w; c++) {
-      const ch = row[c]; if (ch === '.') continue;
-      const nod = chew && c >= 20 && r >= 4 ? 1 : 0;
-      px(ctx, dir > 0 ? x + c : x + w - 1 - c, y - map.length + r + nod, col[ch]);
-    }
-  });
-  const ring = rgba(L.S('#dfe8ee'), 0.3 + 0.15 * Math.sin(t * 2));
-  ctx.fillStyle = ring;
-  for (let i = 2; i < w - 2; i += 2) ctx.fillRect(x + i, y + (i > 5 && i < w - 6 ? 1 : 0), 1, 1);
-}function heron(ctx, L, x, y, t) {
-  const S = (h) => L.S(h, 0.15), g = S('#8a98a8'), gD = S('#4a5664'), w = S('#d8dce0'), bill = S('#c8a040');
-  const strike = (t % 30) > 28.6;
-  line(ctx, x, y, x, y - 8, gD); line(ctx, x + 2, y, x + 1, y - 8, gD);
-  ellipseFill(ctx, x + 1, y - 11, 4, 2.5, g); line(ctx, x - 3, y - 10, x + 3, y - 13, gD);
-  if (strike) { line(ctx, x + 4, y - 12, x + 9, y - 6, w); line(ctx, x + 9, y - 6, x + 12, y - 3, bill); }
-  else {
-    line(ctx, x + 4, y - 12, x + 3, y - 16, w); line(ctx, x + 3, y - 16, x + 5, y - 20, w);
-    rect(ctx, x + 4, y - 21, 3, 2, w); px(ctx, x + 4, y - 21, gD); line(ctx, x + 7, y - 20, x + 10, y - 20, bill);
-  }
-  ctx.fillStyle = rgba(L.S('#dfe8ee'), 0.3); ctx.fillRect(x - 3, y + 1, 9, 1);
-}
-function beaverWake(ctx, L, x, y) {
-  ctx.fillStyle = L.S('#3a2a20'); ctx.fillRect(Math.round(x), y - 1, 4, 1); ctx.fillRect(Math.round(x) + 3, y - 2, 2, 1);
-  ctx.fillStyle = rgba(L.S('#e4ecf4'), 0.35);
-  for (let j = 1; j < 8; j++) { ctx.fillRect(Math.round(x - j * 3), y - Math.floor(j / 3), 2, 1); ctx.fillRect(Math.round(x - j * 3), y + Math.floor(j / 2), 2, 1); }
-}
-function wildRice(ctx, S, r, x0, x1, yAt, dens, hMax) {
-  const st = S('#8a9050'), stL = S('#b0b06a'), seed = S('#d8c890');
-  for (let x = x0; x < x1; x++) {
-    if (r() > dens) continue;
-    const y = yAt(x), h = 5 + r() * hMax, lean = (r() - 0.3) * 3;
-    line(ctx, x, y, x + lean, y - h, r() < 0.5 ? st : stL);
-    if (r() < 0.6) { px(ctx, x + lean, y - h - 1, seed); px(ctx, x + lean + 1, y - h, seed); }
-  }
-}
-function milkyWay(ctx, L) {
-  if (!L.night || L.wx.cloud > 0.6) return;
-  const r = rng(808), a = Math.min(1, L.stars);
-  for (let i = 0; i < 260; i++) px(ctx, r() * W, r() * 100, `rgba(255,250,235,${(a * (0.2 + r() * 0.8)).toFixed(2)})`);
-  // the band: a soft glow along a diagonal, thick with faint stars and a dark rift down its middle
-  for (let i = 0; i < 1400; i++) {
-    const u = r(), cx = 10 + u * 320, cy = -6 + u * 92, off = (r() + r() + r() - 1.5) * 16;
-    const x = cx + off * 0.45, y = cy - off * 0.9;
-    if (Math.abs(off) < 2.2 && r() < 0.7) continue;
-    px(ctx, x, y, `rgba(230,228,255,${(a * (0.08 + r() * 0.3)).toFixed(2)})`);
-  }
-  for (let i = 0; i < 40; i++) { const u = r(), x = 10 + u * 320, y = -6 + u * 92; ellipseFill(ctx, x, y, 14, 7, `rgba(200,200,255,${(a * 0.025).toFixed(3)})`); }
-}
+// moose, heron, beaverWake, wildRice and milkyWay come from app/js/jackfish.js
 
 // ---------- the six camps ----------
 const CAMPS = [
@@ -267,7 +187,7 @@ const NEWTON_CARDS = [
   { id: 'newton-camp-night', name: 'Long break · night at camp', time: 'night', ...gameCard(NewtonCampScene, 'sleep'),
     blurb: 'The long break: asleep in the tent, the fire burned down low.' },
   { id: 'newton-task-canoe', name: 'Canoe fishing', time: 'golden', ...gameCard(NewtonCanoeScene, FAKE_GAME),
-    blurb: 'Drifting the narrows with a line out. The far shore is close, jack pines lean off the granite shore on the left with the falls\' mist rising beyond, and camp is on the pine flat to the right under red-barked pines.' },
+    blurb: 'Drifting the narrows with a line out. The far shore is close, jack pines lean off the granite shore on the left with the falls\' mist rising beyond, and camp is in a small clearing to the right under red-barked pines, a big forest climbing behind it.' },
   { id: 'newton-task-cook', name: 'Cooking', time: 'dusk', ...gameCard(NewtonCookScene, FAKE_GAME),
     blurb: 'The pan of walleye and potatoes over the fire, from above, on the pine flat\'s floor: dry dirt and needles, damp hollows, sticks, stones and cones, and a red pine\'s trunk and roots in the corner.' },
   { id: 'newton-task-hammock', name: 'Hammock reading (Newton\'s own task)', time: 'day', ...gameCard(HammockScene, FAKE_GAME),
@@ -288,21 +208,44 @@ const PIPESTONE_CARDS = [
   { id: 'pipestone-camp-night', name: 'Long break · night at camp', time: 'night', ...gameCard(PipestoneCampScene, 'sleep'),
     blurb: 'The long break: asleep in the tent, the fire burned down low.' },
   { id: 'pipestone-task-canoe', name: 'Canoe fishing', time: 'golden', ...gameCard(PipestoneCanoeScene, FAKE_GAME),
-    blurb: 'Out on the open bay with a line out. On the left the wind-swept point, its pines bent away from the water and an eagle on the dead pine at the tip; the pelican island out in the middle; on the right the ledge camp on the mainland, thick woods climbing behind it and its jack pines leaning out over the face. Whitecaps, gulls, and spray off the boulder.' },
+    blurb: 'Out on the open bay with a line out. On the left the point, dark with spruce, a birch and cedars leaning out, and an eagle on the dead pine at the tip; the pelican island out in the middle; on the right the ledge camp on the mainland, thick woods climbing behind it and its jack pines leaning out over the face. Whitecaps, gulls, and spray off the boulder.' },
   { id: 'pipestone-task-cook', name: 'Cooking', time: 'dusk', ...gameCard(PipestoneCookScene, FAKE_GAME),
     blurb: 'The pan over the fire, from above, on the bare ledge: lichen in orange and green, moss in the cracks, a rain pool, blueberry and juniper, a few jack pine cones, and down the left side the edge of the ledge with the bay far below.' },
-  { id: 'pipestone-task-rock', name: 'Reading on the rock (Pipestone\'s own task)', time: 'day', ...gameCard(RockReadingScene, FAKE_GAME),
-    blurb: 'In place of shore fishing at Pipestone: walk down the shore from camp to the big boulder the glacier left at the water\'s edge, a jack pine leaning over it, and read. Out in the bay the pelican island; along the shore the ledge camp, small in its woods, smoke going up from the fire.' },
-  { id: 'pipestone-task-rock-break', name: 'Reading on the rock · the break', time: 'golden', ...gameCard(RockReadingScene, { ...FAKE_GAME, phase: 'short' }),
-    blurb: 'The break: the book face down on the rock beside you, arms round your knees, watching the bay. Now and then the pelicans glide past.' },
-  { id: 'pipestone-task-rock-rain', name: 'Reading on the rock in rain', time: 'day', wx: 'rain', ...gameCard(RockReadingScene, FAKE_GAME),
-    blurb: 'No shelter out on the rock: hood up and the book held in close.' },
-  { id: 'pipestone-task-rock-night', name: 'Reading on the rock at night', time: 'night', ...gameCard(RockReadingScene, FAKE_GAME),
-    blurb: 'At night a headlamp lights the page.' },
+  { id: 'pipestone-task-storm', name: 'Sitting out the storm (Pipestone\'s own task)', time: 'day', wx: 'rain', ...gameCard(StormScene, FAKE_GAME),
+    blurb: 'In place of shore fishing at Pipestone: a thunderstorm comes across the bay, so you rig the tarp between two jack pines at the ledge\'s edge and sit it out on the pack with a hot drink. Rain shafts sweep over the water, lightning strikes the far shore, a pot catches the rain. It\'s a storm whatever the weather.' },
+  { id: 'pipestone-task-storm-break', name: 'Sitting out the storm · the break', time: 'golden', wx: 'rain', ...gameCard(StormScene, { ...FAKE_GAME, phase: 'short' }),
+    blurb: 'The storm moves off: you step out to the tarp\'s edge, the light breaks through low in the west, and a rainbow comes out over the bay. The thunder rolls away into the distance.' },
+  { id: 'pipestone-task-storm-night', name: 'Sitting out the storm at night', time: 'night', wx: 'rain', ...gameCard(StormScene, FAKE_GAME),
+    blurb: 'At night: a headlamp under the tarp, and every strike lights up the whole bay.' },
   { id: 'pipestone-task-cook-rain', name: 'Cooking in rain', time: 'day', wx: 'rain', ...gameCard(PipestoneCookScene, FAKE_GAME),
     blurb: 'Cooking in rain: the stove under the tarp, as at the other camps.' },
 ].map((c) => ({ stop: 2, lake: 'Pipestone Bay', ...c }));
 CAMPS.splice(CAMPS.findIndex((c) => c.stop > 2), 0, ...PIPESTONE_CARDS);
+
+// ---------- Jackfish Bay, as built in the game (app/js/jackfish.js) ----------
+const JACKFISH_CARDS = [
+  { id: 'jackfish-camp', name: 'Camp (in the game)', time: 'dusk', ...gameCard(JackfishCampScene, 'idle'),
+    blurb: 'Camp A with more in it: the canoe pulled up with its bow in the rice, the Duluth pack and a paddle by the log, a water filter on the tamarack and a bug net drying on the spruce. A big black spruce on a hummock frames the right, cattails stand in front, and a hen leads her ducklings through the rice.' },
+  { id: 'jackfish-camp-day', name: 'Camp by day', time: 'day', ...gameCard(JackfishCampScene, 'idle'),
+    blurb: 'The same camp at midday, with the moose and calf out feeding in the shallows.' },
+  { id: 'jackfish-camp-rain', name: 'Camp in rain', time: 'day', wx: 'rain', ...gameCard(JackfishCampScene, 'idle'),
+    blurb: 'A tarp from the black spruce to a paddle, over the log and the near side of the fire. Hood down under it.' },
+  { id: 'jackfish-camp-night', name: 'Long break · night at camp', time: 'night', ...gameCard(JackfishCampScene, 'sleep'),
+    blurb: 'Asleep in the tent with the fire burning down, under the Milky Way.' },
+  { id: 'jackfish-task-canoe', name: 'Canoe fishing in the wild rice', time: 'golden', ...gameCard(JackfishCanoeScene, FAKE_GAME),
+    blurb: 'Fishing a channel through the rice beds. The camp is on its grassy rise back to the left, the beaver lodge is on the right, and the moose and calf feed close by. Ducks in place of loons.' },
+  { id: 'jackfish-task-cook', name: 'Cooking', time: 'dusk', ...gameCard(JackfishCookScene, FAKE_GAME),
+    blurb: 'The pan over the fire on the marsh grass: sedge tussocks, sphagnum in pale green and red, Labrador tea and cranberries, mud round the ring, and the water\'s edge with lily pads on the left.' },
+  { id: 'jackfish-task-cook-rain', name: 'Cooking in rain', time: 'day', wx: 'rain', ...gameCard(JackfishCookScene, FAKE_GAME),
+    blurb: 'The same, under the tarp.' },
+  { id: 'jackfish-task-stars', name: 'Stargazing (Jackfish Bay\'s own task)', time: 'night', ...gameCard(StargazingScene, FAKE_GAME),
+    blurb: 'Lying on a pad on the grassy rise, hands behind the head. The sky fills the frame: the Milky Way arcs up over the bay, and a meteor streaks across now and then. The tent glows from a headlamp left on; the canoe is flipped on the grass.' },
+  { id: 'jackfish-task-stars-break', name: 'Stargazing · the break', time: 'night', ...gameCard(StargazingScene, { ...FAKE_GAME, phase: 'short' }),
+    blurb: 'Sitting up with a mug of something hot, while the northern lights flicker low over the north shore.' },
+  { id: 'jackfish-task-stars-rain', name: 'Stargazing on a rainy night', time: 'night', wx: 'rain', ...gameCard(StargazingScene, FAKE_GAME),
+    blurb: 'Stargazing follows the clock and the weather. If it\'s raining at night, you sit up with your hood up and a note says there are no stars tonight: try again tomorrow.' },
+].map((c) => ({ stop: 3, lake: 'Jackfish Bay', ...c }));
+CAMPS.splice(CAMPS.findIndex((c) => c.id === 'jackfish-marsh-night') + 1, 0, ...JACKFISH_CARDS);
 
 // mirrored() in portage.js always flips; this version flips only when asked
 const _mirrored = mirrored;
@@ -337,8 +280,8 @@ function pick(i) {
   cards.forEach((card) => { card.sec.hidden = picked !== null && card.c.stop !== picked; });
   const n = cards.filter((c) => !c.sec.hidden).length;
   stopName.textContent = picked === null ? 'All stops' : STOP_NAMES[picked];
-  stopNote.textContent = picked === null ? 'Click a tent on the map to see the campsites for that stop. Fall Lake, Newton Lake and Pipestone Bay show the camps already in the game. Click the same tent again, or the button, to see everything.'
-    : picked === 0 ? 'The first camp, the one the game has now. Click another tent to compare.' : picked === 1 ? 'Newton Lake as it is in the game: its camp and its tasks. Click another tent to compare.' : picked === 2 ? 'Pipestone Bay as it is in the game, and the wind-swept point mockup that is now seen from the canoe. Click another tent to compare.' : `${n} campsite ideas for ${STOP_NAMES[picked]}. Click another tent to compare, or the same one again to see every stop.`;
+  stopNote.textContent = picked === null ? 'Click a tent on the map to see the campsites for that stop. Every stop shows the camp that\'s in the game, alongside the earlier ideas. Click the same tent again, or the button, to see everything.'
+    : picked === 0 ? 'The first camp, the one the game has now. Click another tent to compare.' : picked === 1 ? 'Newton Lake as it is in the game: its camp and its tasks. Click another tent to compare.' : picked === 2 ? 'Pipestone Bay as it is in the game, and the wind-swept point mockup that is now seen from the canoe. Click another tent to compare.' : picked === 3 ? 'Jackfish Bay as it is in the game (the marsh-edge camp, A) and its tasks, with the first mockups of A and the island camp (B). Click another tent to compare.' : `${n} campsite ideas for ${STOP_NAMES[picked]}. Click another tent to compare, or the same one again to see every stop.`;
   showAll.hidden = picked === null;
 }
 mapCv.addEventListener('mousemove', (ev) => { hover = campAt(ev); mapCv.classList.toggle('over', hover !== null); });

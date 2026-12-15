@@ -134,13 +134,16 @@ function mistBand(ctx, L, y, h, a, w = W) {
 
 // ---------- water ----------
 function drawWater(ctx, L, y0, seed = 3) {
+  // the shoreline row as one soft shore shadow: otherwise the far trees' bottoms leave hard dark dashes there
+  ctx.fillStyle = rgb2hex(mixRGB(L.waterTop, [0, 0, 0], 0.14));
+  ctx.fillRect(0, y0 - 1, W, 1);
   ditherGrad(ctx, 0, y0, W, H - y0, L.waterTop, L.waterBot, 10, 0.9);
   const r = rng(seed);
   for (let i = 0; i < 170; i++) {
     const y = y0 + 1 + Math.pow(r(), 1.3) * (H - y0 - 1);
     const t = (y - y0) / (H - y0);
     const base = mixRGB(L.waterTop, L.waterBot, t);
-    const c = r() < 0.5 ? mixRGB(base, L.top, 0.35) : mixRGB(base, [0, 0, 0], 0.18);
+    const c = r() < 0.5 ? mixRGB(base, L.top, 0.3) : mixRGB(base, [0, 0, 0], 0.1);
     rect(ctx, r() * W, y, 2 + r() * 10 * (0.4 + t), 1, rgb2hex(c));
   }
 }
@@ -165,8 +168,10 @@ function reflect(ctx, src, axisY, L, alpha = 0.55, w = W) {
 
 const SPARK = (() => { const r = rng(99), a = []; for (let i = 0; i < 230; i++) a.push({ u: r(), v: r(), p: r() * 10, g: r() }); return a; })();
 function waterFX(ctx, L, t, y0, y1) {
-  const hi = rgb2hex(mixRGB(L.waterTop, [255, 250, 235], 0.5));
-  const lo = rgb2hex(mixRGB(L.waterBot, [0, 0, 0], 0.25));
+  // ripples are shaded from the water right where they are, so they stay soft on pale water near the shore
+  const at = (y) => mixRGB(L.waterTop, L.waterBot, clamp01((y - y0) / (H - y0)));
+  const hi = (y) => rgb2hex(mixRGB(at(y), [255, 250, 235], 0.35));
+  const lo = (y) => rgb2hex(mixRGB(at(y), [0, 0, 0], 0.14));
   const glint = rgb2hex(mixRGB(L.sun.col, [255, 255, 255], 0.35));
   const tick = Math.floor(t * 4);
   for (let i = 0; i < SPARK.length; i++) {
@@ -182,7 +187,7 @@ function waterFX(ctx, L, t, y0, y1) {
         rect(ctx, 62 + (s.u - 0.5) * (4 + persp * 16), y, 1 + Math.round(persp * 2), 1, '#c8c8b8');
       }
     } else {
-      rect(ctx, s.u * W, y, 1 + Math.round(persp * 4 * s.g), 1, i % 3 ? hi : lo);
+      rect(ctx, s.u * W, y, 1 + Math.round(persp * 4 * s.g), 1, i % 3 ? hi(y) : lo(y));
     }
   }
 }

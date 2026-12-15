@@ -129,6 +129,7 @@ const NewtonCampScene = {
     drawSky(base.x, L, HZ + 1); drawCelestial(base.x, L); drawClouds(base.x, L, 4, 60, 13);
     ridge(base.x, L, 5, HZ, 72, 88, 0.88); mistBand(base.x, L, 76, HZ - 76, 0.28);
     mixedForest(base.x, L, rng(41), -4, 330, HZ + 1, 6, 16, 0.68);
+    mistBand(base.x, L, HZ - 8, 9, 0.28);                          // soften the far trees' feet along the shore
     drawWater(base.x, L, HZ + 2, 9);
     reflect(base.x, base.c, HZ + 2, L, 0.45);
     const b = back.x;
@@ -213,7 +214,8 @@ const NewtonCampScene = {
 
 // ---------- CANOE FISHING on the narrows ----------
 // The far shore is close, jack pines lean off a granite shore on the left with the falls' mist rising
-// beyond it, and camp is on the pine flat to the right. The fishing and paddling come from CanoeScene.
+// beyond it, and camp is in a small clearing under red pines to the right, a big forest climbing behind it.
+// The fishing and paddling come from CanoeScene.
 const NewtonCanoeScene = {
   ...CanoeScene,
   id: 'canoe-newton',
@@ -237,17 +239,24 @@ const NewtonCanoeScene = {
     const ls = makeLayer(), rl = rng(64), dL = 0.44, SL = (h) => S(h, dL);
     const mc = mixRGB(L.atmos, [255, 255, 255], L.night ? 0.12 : 0.6).map(Math.round);
     for (let i = 0; i < 7; i++) { const x = 6 + i * 6, y = 70 - i * 4, rr = 12 + i * 3, g = ls.x.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, `rgba(${mc},0.18)`); g.addColorStop(1, `rgba(${mc},0)`); ls.x.fillStyle = g; ls.x.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
-    for (let x = -4; x < 116; x++) {
-      const top = ISLE_WL - (x > 96 ? Math.max(0, Math.round(4 - (x - 96) / 5)) : 4 + Math.round(Math.sin(x * 0.15) * 1.5 + rl()));
-      rect(ls.x, x, top, 1, ISLE_WL - top + 1, SL(rl() < 0.3 ? P.graniteL : rl() < 0.6 ? P.granite : P.graniteD));
-    }
+    const lTops = [];
+    for (let x = -4; x < 116; x++) { lTops.push(ISLE_WL - (x > 96 ? Math.max(0, Math.round(4 - (x - 96) / 5)) : 4 + Math.round(Math.sin(x * 0.15) * 1.5 + rl()))); rockSkip(rl); }
+    rockBand(ls.x, S, -4, lTops, ISLE_WL + 1, dL, 241);
     mixedForest(ls.x, L, rl, -4, 90, ISLE_WL - 3, 12, 28, dL, 20);
     for (const [x, h, lean] of [[64, 52, 0.35], [84, 40, 0.5], [30, 60, 0.15]]) pineTree(ls.x, S, rl, { x, base: ISLE_WL - 3, h, tw: 2, depth: dL, lean, spread: 1.1, low: 0.5, clumps: 7, fluff: 1.7 });
     reflect(base.x, ls.c, ISLE_WL + 1, L);
     base.x.drawImage(ls.c, 0, 0);
 
-    // right: the pine flat on the point, with camp under tall red pines
-    const pt = makeLayer(), rp = rng(65), dP = 0.26, SP = (h) => S(h, dP);
+    // right: camp in a small clearing under tall red pines, on the mainland: a big forest of spruce, pine and
+    // birch climbs behind it and runs on off the right edge, in shadow at its foot
+    const pt = makeLayer(), rp = rng(65), dP = 0.26, SP = (h) => S(h, dP), rw = rng(67);
+    mixedForest(pt.x, L, rw, 168, 330, POINT_WL - 3, 40, 66, 0.5, 30);
+    for (const [x, h] of [[190, 82], [222, 92], [258, 88], [300, 96]]) pineTree(pt.x, S, rw, { x, base: POINT_WL - 3, h, tw: 2, depth: 0.48, lean: 0.02, spread: 1.2, low: 0.6, clumps: 8, fluff: 1.8 });
+    mixedForest(pt.x, L, rw, 170, 330, POINT_WL - 3, 26, 46, 0.44, 22);
+    for (const [x, h, w] of [[184, 40, 7], [196, 58, 9], [246, 52, 8], [276, 66, 10], [322, 60, 9]]) spruceTree(pt.x, S, rw, { x, base: POINT_WL - 4, h, w, depth: 0.4, phase: x % 4 });
+    mixedForest(pt.x, L, rw, 180, 330, POINT_WL - 3, 16, 30, 0.36, 12);
+    for (const x of [200, 252, 308]) birchTree(pt.x, S, rw, { x, base: POINT_WL - 3, h: 40 + rw() * 10, depth: 0.36, clumps: 4 });
+    for (let y = POINT_WL - 16; y < POINT_WL - 2; y++) { pt.x.fillStyle = rgba(S('#10160f'), 0.28 * (y - POINT_WL + 16) / 14); pt.x.fillRect(178, y, W - 178, 1); }   // shade under the trees
     for (let x = 176; x < W; x++) {
       const k = Math.min(1, (x - 176) / 18), gt = Math.round(POINT_WL - 1 - k * 4 - Math.sin(x * 0.2) * 0.7);
       rect(pt.x, x, gt, 1, POINT_WL - gt + 1, SP(rp() < 0.4 ? '#7a5a3c' : rp() < 0.5 ? '#a8743a' : '#5e442e'));   // needle and dirt bank
