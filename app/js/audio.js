@@ -2,8 +2,9 @@
 // Ambience, all synthesized with Web Audio (no recordings, so nothing to license):
 // wind in the pines, lake lapping, rain and drips on the tarp, campfire crackle, the canister
 // stove, frying, crickets, songbirds, loons, a barred owl, waterfalls, footsteps on the portage, the yoke
-// creaking, green frogs and a beaver's tail slap. The one exception is the paddle: four
-// recorded strokes from EpicWizard's 'Water - Paddle Strokes' pack on Freesound (CC0), played in turn.
+// creaking, green frogs and a beaver's tail slap. The exceptions are the paddle (four recorded strokes
+// from EpicWizard's 'Water - Paddle Strokes' pack on Freesound, CC0, played in turn) and the rod cast
+// (mwchristian95's 'Fishing Reel Cast W/ Splash' on Freesound, CC0).
 // Ambience.update(state) runs a few times a second; each layer fades toward the mix for the
 // current scene, time of day and weather, and one-off sounds are scheduled a little ahead.
 
@@ -18,6 +19,9 @@ const Ambience = (() => {
   const STROKE_FILES = ['paddle_med_013', 'paddle_med_014', 'paddle_med_007', 'paddle_med_010'];
   const strokes = [];                    // { buf, onset (s), norm }
   let strokeIx = 0, PADDLE_REC = 0.35;
+  // the recorded rod cast: the reel whirring out, then the lure landing; found in the file when it loads
+  const CAST_FILE = 'rod_cast_725425';
+  let castRec = null, CAST_REC = 1;     // { buf, whir (s), splash (s), whirAmp, splashAmp }: each part levelled on its own peak
 
   function noiseBuffer(sec, brownian) {
     const n = Math.floor(ac.sampleRate * sec), b = ac.createBuffer(2, n, ac.sampleRate);
@@ -59,8 +63,9 @@ const Ambience = (() => {
     chain(verb, gain(0.55), master);
     noise = noiseBuffer(6, false);
     brown = noiseBuffer(8, true);
-    for (const k of ['wind', 'water', 'rain', 'tarp', 'fire', 'stove', 'sizzle', 'crickets', 'birds', 'loons', 'owl', 'paddle', 'falls', 'steps', 'frogs', 'thunder']) { bus[k] = gain(0); bus[k].connect(master); }
-    for (const k of ['birds', 'loons', 'owl', 'paddle', 'frogs']) bus[k].connect(verb);
+    for (const k of ['wind', 'water', 'rain', 'tarp', 'fire', 'stove', 'sizzle', 'crickets', 'birds', 'loons', 'owl', 'paddle', 'falls', 'steps', 'frogs', 'thunder', 'cast']) { bus[k] = gain(0); bus[k].connect(master); }
+    for (const k of ['birds', 'loons', 'owl', 'paddle', 'frogs', 'cast']) bus[k].connect(verb);
+    bus.cast.gain.value = 1;                                     // the camper's own cast: only the master volume sets it
     // falls: a deep roar under a hiss of spray, swelling a little now and then
     env.falls = gain(0.8);
     chain(loopSource(brown), filter('lowpass', 750), gain(1.1), env.falls, bus.falls);
@@ -92,6 +97,7 @@ const Ambience = (() => {
     }
     const t = ac.currentTime;
     loadStrokes();
+    loadCast();
     for (const k of ['crackle', 'pop', 'drop', 'tap', 'pops', 'wave', 'gust', 'flutter', 'bird', 'loon', 'owl', 'surge', 'creak', 'frog']) next[k] = t + R() * 2;
     next.bird = t + 3 + R() * 6; next.loon = t + 6 + R() * 20; next.owl = t + 40 + R() * 60;
     crickets.forEach((c) => (c.at = t + R()));
@@ -115,6 +121,48 @@ const Ambience = (() => {
       x.send();
     });
   }
+  // The cast recording is quiet, with a low rumble under it: find the whir and the splash in the rumble-free
+  // part (a high-pass), and level it on that.
+  function loadCast() {
+    const x = new XMLHttpRequest();
+    x.open('GET', `sounds/${CAST_FILE}.mp3`); x.responseType = 'arraybuffer';
+    x.onload = () => {
+      if (!x.response || !x.response.byteLength) return;
+      ac.decodeAudioData(x.response).then((buf) => {
+        // run it through the same high-pass it plays through, offline, to find and level the two parts
+        const oc = new OfflineAudioContext(1, buf.length, buf.sampleRate);
+        const src = oc.createBufferSource(), hp = oc.createBiquadFilter();
+        src.buffer = buf; hp.type = 'highpass'; hp.frequency.value = 350;
+        src.connect(hp); hp.connect(oc.destination); src.start();
+        return oc.startRendering().then((r) => {
+          const d = r.getChannelData(0), sr = r.sampleRate, win = Math.round(sr * 0.02), env = [];
+          for (let i = 0; i < d.length; i += win) { let m = 0; for (let j = i; j < Math.min(d.length, i + win); j++) m = Math.max(m, Math.abs(d[j])); env.push(m); }
+          const top = (a, b) => { let k = Math.round(a / 0.02); for (let i = k; i < Math.min(env.length, b / 0.02); i++) if (env[i] > env[k]) k = i; return k; };
+          const w = top(0, 1), sp = top(1.6, buf.duration);
+          const hiss = [...env].sort((p, q) => p - q)[env.length >> 1];   // the steady background under it all
+          let on = 0; while (on < w && env[on] < hiss + (env[w] - hiss) * 0.5) on++;
+          castRec = { buf, whir: Math.max(0, on * 0.02 - 0.03), splash: sp * 0.02, whirAmp: 0.09 / (env[w] || 1), splashAmp: 0.12 / (env[sp] || 1) };
+        });
+      }).catch(() => console.warn('rod cast could not be decoded'));
+    };
+    x.onerror = () => console.warn('rod cast could not be loaded');
+    x.send();
+  }
+  // The rod cast: the reel whirs out at t, and the lure lands flight seconds later (with the ripple on screen).
+  function castSound(t, flight, pan) {
+    if (!castRec) return;
+    const part = (from, dur, when, fadeIn, fadeOut, amp) => {
+      const s = ac.createBufferSource(); s.buffer = castRec.buf;
+      const g = gain(0);
+      g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(amp, when + fadeIn);
+      g.gain.setValueAtTime(amp, when + dur - fadeOut); g.gain.linearRampToValueAtTime(0, when + dur);
+      chain(s, filter('highpass', 350), g, panner(pan), bus.cast);
+      s.start(when, from, dur);
+    };
+    part(castRec.whir, flight + 0.15, t, 0.02, 0.35, castRec.whirAmp * CAST_REC);                                  // the line whirring off the reel
+    part(castRec.splash - 0.1, Math.min(1.2, castRec.buf.duration - castRec.splash + 0.1), t + flight - 0.1, 0.04, 0.6, castRec.splashAmp * CAST_REC);   // the lure landing
+  }
+
   // One stroke whose splash lands at t (the blade's catch); falls back to the synthesized stroke.
   function stroke(t, now, out = bus.paddle) {
     const ready = strokes.filter(Boolean);
@@ -411,6 +459,10 @@ const Ambience = (() => {
     play(name) { if (!ac) return; const t = ac.currentTime + 0.05; if (name === 'paddle') return stroke(t + 1, ac.currentTime); const v = { loonWail, loonTremolo, owl, sparrow, chickadee, vireo, thrush }[name]; if (v) v(t, 0.1, 0); },
     get strokes() { return strokes.map((k) => k && { dur: +k.buf.duration.toFixed(2), onset: +k.onset.toFixed(2), norm: +k.norm.toFixed(2) }); },
     set paddleLevel(v) { PADDLE_REC = v; },        // dev: level matching
+    set castLevel(v) { CAST_REC = v; },            // dev: level matching
+    get castRec() { return castRec && { whir: +castRec.whir.toFixed(2), splash: +castRec.splash.toFixed(2), whirAmp: +castRec.whirAmp.toFixed(1), splashAmp: +castRec.splashAmp.toFixed(1) }; },
+    // the camper casts: the reel now, the lure landing flight seconds later (pan: where it lands, -1..1)
+    cast(flight, pan = 0) { if (ac && level > 0 && ac.state === 'running') castSound(ac.currentTime + 0.03, flight, pan); },
     // state: { scene, mode, phase, running, hour, wx, vol (0..1), clock (the render clock, seconds), visible,
     //          extra: what the scene asks for (portage: falls nearness, footstep cycle, creak, bog, beaver slap) }
     update(state) {

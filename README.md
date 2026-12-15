@@ -162,7 +162,7 @@ Everything is drawn in code at 320×180 and scaled up. Static scenery is cached,
 
 ## Ambience
 
-Almost every sound is synthesized live with Web Audio; the one recording is the paddle stroke (credited below). The mix follows the scene, the time of day and the weather:
+Almost every sound is synthesized live with Web Audio; the two recordings are the paddle stroke and the rod cast (credited below). The mix follows the scene, the time of day and the weather:
 
 - **Always:** gusting wind in the pines, and the lake lapping (louder on the shore and in the canoe, where waves slap the rock and hull).
 - **Fire:** crackles, pops and the low breath of the flames at camp and while cooking; embers only at night.
@@ -174,10 +174,11 @@ Almost every sound is synthesized live with Web Audio; the one recording is the 
 - **Newton Lake:** wind and lapping water in the hammock, and the falls faint in the distance while canoe fishing on the narrows.
 - **Jackfish Bay:** green frogs calling from the marsh at camp, in the canoe and while stargazing, and the loons calling twice as often out in the canoe.
 - **Pipestone Bay:** more wind off the open bay, at camp and out in the canoe. In rain there's no tarp on the ledge, so no pitter on it. Sitting out the storm has heavy rain on the tarp, wind off the bay and thunder rolling in now and then, fading off into the distance on the break.
+- **Fishing:** each time you cast (shore fishing and canoe fishing, at every lake), the line whirs off the reel and the lure lands with a small splash just as its ripple shows on the water.
 - **Paddling:** a real paddle stroke each time the blade goes in, rotating through four recordings, whenever the camper is paddling (the paddling task, and paddling back from canoe fishing).
 - **Portaging:** footsteps in time with the walk (duff and needles, cedar roots, or hollow boardwalk planks), the yoke creaking under the canoe, and the falls: a deep roar under a hiss of spray that grows as you near them and fills the put-in. On the swamp portage and at Jackfish Bay, green frogs, and a beaver's tail slap when it dives.
 
-Paddle strokes: Water_Paddle_med_007, 010, 013 and 014 from the [Water - Paddle Strokes](https://freesound.org/people/EpicWizard/packs/17730/) pack by EpicWizard on Freesound, recorded in the Okanagan, BC. They're CC0 (public domain), so no credit is required, but thanks all the same. The files in `app/sounds/` are Freesound's 128 kbps MP3 previews.
+Paddle strokes: Water_Paddle_med_007, 010, 013 and 014 from the [Water - Paddle Strokes](https://freesound.org/people/EpicWizard/packs/17730/) pack by EpicWizard on Freesound, recorded in the Okanagan, BC. They're CC0 (public domain), so no credit is required, but thanks all the same. Rod cast: [Fishing Reel Cast W/ Splash](https://freesound.org/people/mwchristian95/sounds/725425/) by mwchristian95 on Freesound, also CC0, thanks all the same. The game plays the reel's whir as you cast and the splash when the lure lands, with the low rumble filtered out. The files in `app/sounds/` are Freesound's 128 kbps MP3 previews.
 
 To swap in real recordings later, these are public domain (US National Park Service; please credit "National Park Service"):
 

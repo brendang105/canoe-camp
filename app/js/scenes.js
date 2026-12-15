@@ -604,6 +604,8 @@ const ROD_BUTT = [12, 17], ROD_LEN = 44;
 const DEG = Math.PI / 180;
 
 // Shared casting behaviour for the fishing scenes. A scene provides st, angler {x,y} and castTo(st).
+// A cast sets st.castEvent; the game plays the cast sound for it (the lure lands CAST_FLIGHT s later).
+const CAST_FLIGHT = 0.9;
 const Caster = {
   rodGeom(ang) {
     const c = Math.cos(ang * DEG), s = Math.sin(ang * DEG);
@@ -623,11 +625,11 @@ const Caster = {
       case 'windup': s.ang += (-120 - s.ang) * Math.min(1, dt * 8); if (s.mt > 0.6) go('cast'); break;
       case 'cast':
         s.ang += (-25 - s.ang) * Math.min(1, dt * 14);
-        if (s.mt > 0.2) { [s.sx, s.sy] = this.tip(s.ang); this.castTo(s); go('flight'); }
+        if (s.mt > 0.2) { [s.sx, s.sy] = this.tip(s.ang); this.castTo(s); go('flight'); s.castEvent = true; }
         break;
       case 'flight': {
         s.ang += (-32 - s.ang) * Math.min(1, dt * 6);
-        const k = Math.min(1, s.mt / 0.9);
+        const k = Math.min(1, s.mt / CAST_FLIGHT);
         s.bx = s.sx + (s.tx - s.sx) * k;
         s.by = s.sy + (s.ty - s.sy) * k - Math.sin(Math.PI * k) * 22;
         if (k >= 1) { s.bx = s.tx; s.by = s.ty; this.ripple(s.bx, s.by); go('wait'); s.nextNibble = 30 + Math.random() * 70; s.nextRecast = 180 + Math.random() * 180; }

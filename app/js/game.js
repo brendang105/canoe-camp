@@ -356,6 +356,10 @@ function frame() {
   const L = getLight(activeHour(hour), scene.wx || activeWeather());   // a scene can bring its own weather (Pipestone's storm)
   const layers = getLayers(scene, L);
   if (scene.update) scene.update(dt, game.running && game.phase === 'focus' && !game.paused);
+  if (scene.st && scene.st.castEvent) {                          // the camper just cast: the reel, then the lure landing
+    scene.st.castEvent = false;
+    Ambience.cast(CAST_FLIGHT, Math.max(-0.6, Math.min(0.6, (scene.st.tx / W) * 2 - 1)));
+  }
   scene.draw(ctx, layers, L, tSec, mode || game, dt);           // camp scenes get their mode ('idle' or 'sleep'), the rest the game
   drawHUD(ctx, L, tSec);
 }
