@@ -29,7 +29,7 @@ const TASKS = {
 
 // ---------- settings ----------
 const SETTINGS_KEY = 'canoeCamp.settings.v1';
-const settings = Object.assign({ time: 'auto', weather: 'auto', chime: true, focusMin: 25, shortMin: 5, longMin: 15, cycle: 4, ambience: 0.6, paddle: 1 },
+const settings = Object.assign({ time: 'auto', weather: 'auto', timerHud: 'show', chime: true, focusMin: 25, shortMin: 5, longMin: 15, cycle: 4, ambience: 0.6, paddle: 1 },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
@@ -121,6 +121,7 @@ function startPhase(p) {
   game.endAt = Date.now() + (game.remain * 1000) / SPEED;
   if (p === 'focus') { game.len = game.remain; game.moved = 0; }   // the trip moves one segment per whole focus session
   if (p === 'short') TrailScene.scroll = 0;
+  wakeHud();
   if (p === 'focus' && TASKS[game.task] && TASKS[game.task].cooks) game.dish = cooler.length ? cooler[cooler.length - 1] : null;
   // across the portage already: the next focus is loading up and paddling on
   if (p === 'focus' && TASKS[game.task] && TASKS[game.task].portages && acrossPortage()) paddleOn();
@@ -259,6 +260,16 @@ function getLight(hour, wx) {
 }
 
 // ---------- HUD ----------
+// "Timer on screen: Fades away" lets the timer box slip out of the way: it shows for a few seconds when a
+// phase starts, then fades, and comes back while the mouse moves over the window. It stays up while
+// paused, before you start, and for the last minute.
+let hudWoke = Date.now();
+function wakeHud() { hudWoke = Date.now(); }
+function hudAlpha() {
+  if (settings.timerHud !== 'fade' || game.phase === 'ready' || game.paused || game.remain <= 60) return 1;
+  const idle = (Date.now() - hudWoke) / 1000;
+  return idle < 4 ? 1 : Math.max(0, 1 - (idle - 4) / 1.5);
+}
 const fmt = (s) => { s = Math.ceil(s); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 
 function drawHUD(ctx, L, t) {
@@ -278,6 +289,10 @@ function drawHUD(ctx, L, t) {
   else if (game.phase === 'short') sub = task.portages ? portageRest() : task.reads || task.still ? task.breakLabel : `${task.breakLabel} · ${task.cooks ? dishName(game.catch) : task.paddles ? fmtKm(game.km) + ' paddled' : game.catch ? FISH[game.catch].name + ' ' + fmtIn(game.catchIn) : 'skunked'}`;
   else sub = 'Night at camp';
   if (game.phase === 'ready') sub = 'Ready · ' + sub;
+  drawNotice(ctx, cream);
+  const a = hudAlpha();
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
   const timeStr = fmt(game.phase === 'ready' ? DUR.focus : game.remain);
   const tw = textWidth(timeStr, true, 2);
   ctx.fillStyle = 'rgba(10,12,16,0.32)';
@@ -286,10 +301,10 @@ function drawHUD(ctx, L, t) {
   const blink = game.paused && Math.floor(t * 2) % 2 === 0;
   if (!blink) drawText(ctx, timeStr, 160, 13, cream, { big: true, scale: 2, align: 'center' });
   drawText(ctx, game.paused ? 'Paused' : sub, 160, 31, dim, { align: 'center' });
-  drawNotice(ctx, cream);
   // session pips
   const n = cycleLen();
   for (let i = 0; i < n; i++) rect(ctx, 160 - n * 3 + i * 6 + 1, 41, 4, 2, i < game.count ? '#e8b04a' : 'rgba(243,234,214,0.3)');
+  ctx.restore();
 }
 
 // trip lines for the HUD
@@ -391,6 +406,7 @@ const UI = {
     $('timeVal').textContent = TIME_LABELS[settings.time];
     $('weatherVal').textContent = WEATHER_LABELS[settings.weather] + (settings.weather === 'auto' ? ` (${WEATHER[activeWeather()].label})` : '');
     $('chimeVal').textContent = settings.chime ? 'On' : 'Off';
+    $('hudVal').textContent = settings.timerHud === 'fade' ? 'Fades away' : 'Always';
     $('focusVal').textContent = `${settings.focusMin} min`;
     $('shortVal').textContent = `${settings.shortMin} min`;
     $('longVal').textContent = `${settings.longMin} min`;
@@ -528,6 +544,8 @@ function wireUI() {
   $('weatherPrev').onclick = () => { settings.weather = cycle(WEATHER_ORDER, settings.weather, -1); saveSettings(); UI.sync(); };
   $('weatherNext').onclick = () => { settings.weather = cycle(WEATHER_ORDER, settings.weather, 1); saveSettings(); UI.sync(); };
   $('chimeToggle').onclick = () => { settings.chime = !settings.chime; saveSettings(); UI.sync(); if (settings.chime) chime(); };
+  $('hudToggle').onclick = () => { settings.timerHud = settings.timerHud === 'fade' ? 'show' : 'fade'; saveSettings(); wakeHud(); UI.sync(); };
+  window.addEventListener('pointermove', wakeHud);   // the timer fades back in while the mouse moves over the window
   const stepper = (id, key, steps) => {
     const go = (dir) => {
       const i = steps.indexOf(settings[key]), j = i < 0 ? steps.indexOf(steps.reduce((a, b) => (Math.abs(b - settings[key]) < Math.abs(a - settings[key]) ? b : a))) : i + dir;

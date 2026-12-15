@@ -117,6 +117,7 @@ The trip map, paddling up Pipestone Bay to the ledge camp:
 - **Timer:** focus length (5–90 min), short break (1–15 min), long break (5–60 min), and how many focus sessions come before the long break (1–8). A change takes effect from the next phase.
 - **Ambience:** volume from Off to 100% (default 60%). It keeps playing while the window is minimized.
 - **Paddling:** a slider for the paddle strokes alone, from Off to 200% (100% is the normal level). Letting go of it plays a sample stroke so you can hear the level.
+- **Timer on screen:** Always, or Fades away: the timer box shows for a few seconds when a session or break starts, then fades out of the way, and fades back in while you move the mouse over the window. It stays up while paused, before you start a focus, and for the last minute.
 - **End chime:** on or off.
 
 ## Catch log
