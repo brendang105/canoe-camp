@@ -313,6 +313,7 @@ const Ambience = (() => {
     if (fog) { m.wind *= 0.45; m.loons *= 1.5; }
     const birdRate = { night: 0, dawn: 9, day: 4, golden: 2, dusk: 0.6 }[tod] * (s.scene === 'trail' || place === 'portage' ? 1.6 : place === 'cook' ? 0.6 : 1);
     if (x.frogs) m.frogs = x.frogs;                               // a marshy spot: Jackfish Bay's green frogs
+    if (x.loons) m.loons *= x.loons;                              // a spot where the loons call more
     if (rain) m.frogs *= 0.5;
     m.steps = x.steps || 0; m.creak = !!x.creak; m.surface = x.bog ? 'boards' : s.scene === 'portage-pipestone' ? 'roots' : 'duff';
     m.walkOff = x.walkOff || 0; m.slap = x.slap || 0;

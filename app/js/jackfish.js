@@ -213,7 +213,7 @@ const JackfishCanoeScene = {
   angler: { x: 51, y: 129 },
   loons: null,
   campFire: [52, 98],
-  audio: () => ({ frogs: 2 }),
+  audio: () => ({ frogs: 2, loons: 2 }),             // loons calling across the bay over the frogs
   build(L) {
     setRim(L);
     const S = L.S, HZ = 96, base = makeLayer(), front = makeLayer(), r = rng(31);

@@ -2,6 +2,8 @@
 
 A pixel-art Boundary Waters focus timer. Your campsite is the home screen; pick a task and your camper does it while you focus.
 
+![Camp on Fall Lake at golden hour](docs/screens/fall-camp.png)
+
 ## Install on a Mac
 
 You need a GitHub account with access to this repo (accept the invitation email first).
@@ -51,7 +53,7 @@ A Mac build can't be made on Windows, so GitHub builds it on one of its Macs. Pu
 gh workflow run mac-build.yml
 ```
 
-When it finishes (about 10 minutes), download the `CanoeCamp-mac` artifact from the run. It holds `CanoeCamp-0.1.0-mac.dmg` and a `.zip` of the same app. It's one universal app for Apple Silicon and Intel Macs. On a Mac you can also build it yourself with `npm install` then `npm run dist:mac`, or just run it from the code with `npm install` then `npm start`.
+When it finishes (two or three minutes once one of GitHub's Macs is free), download the `CanoeCamp-mac` artifact from the run. It holds `CanoeCamp-0.1.0-mac.dmg` and a `.zip` of the same app. It's one universal app for Apple Silicon and Intel Macs. On a Mac you can also build it yourself with `npm install` then `npm run dist:mac`, or just run it from the code with `npm install` then `npm start`.
 
 The Mac app is ad-hoc signed but not notarized by Apple (that needs a paid Apple developer account), which is why it needs **Open Anyway** the first time (see Install on a Mac above). Running `xattr -dr com.apple.quarantine "/Applications/Canoe Camp.app"` in Terminal once does the same.
 
@@ -84,14 +86,34 @@ At Newton Lake the tasks have their own scenes: canoe fishing drifts the narrows
 
 At Pipestone Bay, camp is on a granite ledge high over the open bay: the first camp with a real horizon, whitecaps out on the water and gulls overhead. A rocky island sits off the ledge, where white pelicans rest and now and then glide past in a line, with a low spruce island further out. The rock has lichen, moss in its cracks, blueberry and juniper, a rain pool and a big boulder the glacier left. Camp looks lived in: laundry on a line between the jack pines, life jackets drying, split wood stacked, a water bag hung on the spruce and the coffee pot on the grate. A big jack pine frames the right side. There's no tarp on the bare ledge, so in rain you sit it out in your rain gear and the laundry comes in. Canoe fishing is out on the bay, with the wind-swept point and its eagle on the dead pine on one side, the pelican island in the middle and, on the other, the ledge camp on the mainland with thick woods climbing behind it, and the waves breaking on a boulder. Cooking is on the bare granite, with the ledge's edge and the bay far below on the left. Pipestone's own task, in place of shore fishing, is sitting out the storm. A thunderstorm comes across the bay whatever the weather, so you rig a tarp between two jack pines at the ledge's edge and sit under it on the pack with a hot drink. A dark shelf of cloud hangs over the bay, rain shafts sweep across the water past the pelican island, whitecaps build, and lightning strikes the far shore and lights everything up. A pot set out on the rock catches the rain, and the canoe is flipped further along the ledge. At night a headlamp glows under the tarp. On the break the storm moves off: you step out to the tarp's edge, the light breaks through low in the west, and in daylight a rainbow comes out over the bay.
 
-At Jackfish Bay, the end of the trip, camp is on a grassy rise above a shallow bay of wild rice and lily pads, under a tamarack and a black spruce, with a beaver lodge across the water. A cow moose and her calf wade out to feed by day, a heron stalks the shallows, a hen leads her ducklings through the rice, and at dusk the fireflies come out; at night the Milky Way is overhead. Camp looks lived in: the canoe pulled up with its bow in the rice, the Duluth pack and a paddle by the log, a water filter on the tamarack and a bug net drying on the spruce. A big black spruce frames the right, with cattails in front. In rain a tarp runs from the spruce to a paddle, over the log. Canoe fishing is in a channel through the rice, with the camp on its rise back to the left and the moose feeding close by; cooking is on the marsh grass, with sedge, sphagnum, Labrador tea, cranberries and the water's edge. Jackfish Bay's own task, in place of shore fishing, is stargazing: lying back on a pad on the grassy rise under the Milky Way, with a meteor now and then, and on the break sitting up with a mug while the northern lights flicker over the north shore. It follows the clock and the weather: by day you watch the clouds, and if it's raining at night a yellow note says there are no stars tonight, try again tomorrow.
+At Jackfish Bay, the end of the trip, camp is on a grassy rise above a shallow bay of wild rice and lily pads, under a tamarack and a black spruce, with a beaver lodge across the water. A cow moose and her calf wade out to feed by day, a heron stalks the shallows, a hen leads her ducklings through the rice, and at dusk the fireflies come out; at night the Milky Way is overhead. Camp looks lived in: the canoe pulled up with its bow in the rice, the Duluth pack on the grass by the tent door, a paddle leaning on the tent, a water filter on the tamarack and a bug net drying on the spruce. A big black spruce frames the right, with cattails in front. In rain a tarp runs from the spruce to a paddle, over the log. Canoe fishing is in a channel through the rice, with the camp on its rise back to the left, a pair of loons out in the channel and the moose feeding close by; cooking is on the marsh grass, with sedge, sphagnum, Labrador tea, cranberries and the water's edge. Jackfish Bay's own task, in place of shore fishing, is stargazing: lying back on a pad on the grassy rise under the Milky Way, with a meteor now and then, and on the break sitting up with a mug while the northern lights flicker over the north shore. It follows the clock and the weather: by day you watch the clouds, and if it's raining at night a yellow note says there are no stars tonight, try again tomorrow.
 
 By default: focus 25 min → short break 5 min → … after 4 focus sessions → long break 15 min (night at camp, asleep in the tent). All four are adjustable in Settings.
+
+## Screenshots
+
+Taken from the game itself, HUD and all (`npx electron tools/snap-game.js` takes them again, in a throwaway profile that leaves your own trip alone).
+
+| | |
+|---|---|
+| ![Camp on Fall Lake, the home screen](docs/screens/fall-camp.png)<br>Camp on Fall Lake, the home screen | ![In rain the tarp goes up and you cook on the stove](docs/screens/fall-camp-rain.png)<br>In rain the tarp goes up and you cook on the stove |
+| ![Shore fishing from the granite point](docs/screens/shore-fishing.png)<br>Shore fishing from the granite point | ![Canoe fishing off the island at dusk](docs/screens/canoe-fishing.png)<br>Canoe fishing off the island at dusk |
+| ![Cooking your catch on the grate](docs/screens/cooking.png)<br>Cooking your catch on the grate | ![Paddling down Fall Lake to the portage](docs/screens/paddling.png)<br>Paddling down Fall Lake to the portage |
+| ![Carrying the canoe over the Newton Falls portage](docs/screens/portaging.png)<br>Carrying the canoe over the Newton Falls portage | ![The long break: night at camp](docs/screens/long-break.png)<br>The long break: night at camp |
+| ![Newton Lake's pine flat](docs/screens/newton-camp.png)<br>Newton Lake's pine flat | ![Hammock reading at Newton Lake](docs/screens/hammock.png)<br>Hammock reading at Newton Lake |
+| ![Canoe fishing below Newton Falls](docs/screens/newton-canoe.png)<br>Canoe fishing below Newton Falls | ![Pipestone Bay's granite ledge](docs/screens/pipestone-camp.png)<br>Pipestone Bay's granite ledge |
+| ![Sitting out the storm under the tarp](docs/screens/storm.png)<br>Sitting out the storm under the tarp | ![On the break the storm moves off](docs/screens/storm-break.png)<br>On the break the storm moves off |
+| ![Canoe fishing on Pipestone Bay](docs/screens/pipestone-canoe.png)<br>Canoe fishing on Pipestone Bay | ![Jackfish Bay's marsh-edge camp](docs/screens/jackfish-camp.png)<br>Jackfish Bay's marsh-edge camp |
+| ![Stargazing at Jackfish Bay](docs/screens/stargazing.png)<br>Stargazing at Jackfish Bay | ![Canoe fishing in the wild rice at dawn](docs/screens/jackfish-canoe.png)<br>Canoe fishing in the wild rice at dawn |
+
+The trip map, paddling up Pipestone Bay to the ledge camp:
+
+![The trip map](docs/screens/trip-map.png)
 
 ## Settings
 
 - **Time of day:** Auto follows your clock, or pick Dawn, Day, Golden hour, Dusk or Night.
-- **Weather:** Auto (rolled every 2 hours) or pick Clear, Haze, Overcast, Fog or Rain. In rain, the camp changes: a dark green tarp goes up between the red pine and the dead snag, the camper cooks on a canister stove underneath, and the fire is out and smoking. At Newton Lake the tarp is an A-frame between the two near red pines, over the log seat and the hammock.
+- **Weather:** Auto (rolled every 2 hours) or pick Clear, Haze, Overcast, Fog or Rain. In rain, the camp changes: a dark green tarp goes up between the red pine and the dead snag, the camper cooks on a canister stove underneath, and the fire is out and smoking. At Newton Lake the tarp is an A-frame between the two near red pines, over the log seat and the hammock. Pipestone Bay's bare ledge has no tarp, so you sit the rain out in your rain gear. At Jackfish Bay a tarp runs from the black spruce to a paddle, over the log.
 - **Timer:** focus length (5–90 min), short break (1–15 min), long break (5–60 min), and how many focus sessions come before the long break (1–8). A change takes effect from the next phase.
 - **Ambience:** volume from Off to 100% (default 60%). It keeps playing while the window is minimized.
 - **Paddling:** a slider for the paddle strokes alone, from Off to 200% (100% is the normal level). Letting go of it plays a sample stroke so you can hear the level.
@@ -109,47 +131,7 @@ The folded map in the top-right corner at camp (or T) opens the trip map: a hand
 
 ## Campsite ideas
 
-Mockups for the camps, drawn with the game's own painters. Newton Lake B, the pine flat, is now in the game (with a dirt-and-needle floor, more red pines, the canoe turned over on logs, a food hang and the rain tarps), and so is the ledge camp (Newton A), moved to Pipestone Bay with Pipestone A's open bay behind it, islands, life on the rock, a lived-in camp and a framing jack pine. The wind-swept point (Pipestone A) is now seen from the canoe, with spruce and cedar on it. Jackfish Bay A, the marsh-edge camp, is in the game too, filled out with the canoe, gear, a framing black spruce, cattails and ducks. The others stay as ideas.
-
-![The trip map](docs/campsites/trip-map.png)
-
-To see them animated, run `npm run serve` and open http://localhost:5178/mockups/campsites.html. Click a tent on the map to show that stop's camps, and use the Time and Weather menus to see them in any light. `npx electron tools/snap-campsites.js` redoes the pictures below.
-
-### Fall Lake: the island camp (in the game now)
-
-![Fall Lake island camp](docs/campsites/fall-island.png)
-
-The red pine island the game starts at, for comparison.
-
-### Newton Lake A: ledge camp above the narrows
-
-![Newton Lake ledge camp](docs/campsites/newton-ledge.png)
-
-The tent is on a granite shelf high above a narrow lake, with the far shore close: a wall of spruce and birch. Downstream, mist hangs over the trees where Newton Falls is. Jack pines lean out over the current. Wildlife: a merganser leading her ducklings past, and a kingfisher. In rain, a tarp strung between two jack pines.
-
-### Newton Lake B: pine flat on a point
-
-![Newton Lake pine flat](docs/campsites/newton-pines.png)
-
-A soft floor of needles under big red pines, with sun coming through in patches and a hammock between two trunks. On the tip of the point, an osprey nest sits on a dead pine and the osprey circles over the narrows. Glassy water at dusk, with fish rising.
-
-### Pipestone Bay A: wind-swept point
-
-![Pipestone Bay wind-swept point](docs/campsites/pipestone-point.png)
-
-An exposed granite point where the bay opens wide: the first camp with a real horizon. The pines are bent away from the open water, there are whitecaps on the bay and gulls overhead, and the tent hides behind a boulder. An eagle watches from a dead pine at the tip. Long sunsets, and in rain a squall line coming across the bay.
-
-### Pipestone Bay B: sheltered cove with a sand landing
-
-![Pipestone Bay sand cove](docs/campsites/pipestone-cove.png)
-
-A crescent of sand with the canoe pulled up, the tent tucked back in the cedars, and calm water in the cove. A big boulder at the waterline is the reading rock. A loon swims by with a chick on her back, and a mink runs along the shore rocks.
-
-### Jackfish Bay A: marsh-edge camp
-
-![Jackfish Bay marsh-edge camp](docs/campsites/jackfish-marsh.png)
-
-A grassy rise above a shallow bay of wild rice, bulrush and lily pads, with a beaver lodge across the water. At dawn and dusk a cow moose and her calf wade out to feed, a heron stalks the shallows, and the fireflies come out. At night it gets the darkest sky of the trip, the Milky Way from the island mockup (B). This is the camp Jackfish Bay got (see below), and its own task, in place of shore fishing, is stargazing.
+The camps started as mockups drawn with the game's own painters, and most of them made it in: Newton Lake's pine flat, the granite ledge (moved to Pipestone Bay, with the open bay behind it), the wind-swept point (now seen from the canoe at Pipestone Bay) and Jackfish Bay's marsh-edge camp. One stays as an idea:
 
 ### Jackfish Bay B: island camp at the end of the trip
 
@@ -157,11 +139,7 @@ A grassy rise above a shallow bay of wild rice, bulrush and lily pads, with a be
 
 A tiny island with one campsite and one huge white pine. The canoe is flipped on the rocks, gear is drying on a line, and the tent glows from a headlamp. It's the darkest sky of the trip, with the Milky Way overhead and loons calling from every side.
 
-### Ideas that go with all of them
-
-- Something at camp that grows over the trip, so each stop feels like further along.
-- The same pieces (tent, fire ring, canoe, packs) rearranged to fit each site, so the camper's gear stays the same.
-- The other tasks (fishing, cooking, reading) reuse the backdrop of whichever camp you're at.
+To see all the mockups animated, run `npm run serve` and open http://localhost:5178/mockups/campsites.html. Click a tent on the map to show that stop's camps, and use the Time and Weather menus to see them in any light. `npx electron tools/snap-campsites.js jackfish-island` redoes the picture above.
 
 ## Code map
 
@@ -178,6 +156,7 @@ A tiny island with one campsite and one huge white pine. The canoe is flipped on
 - `app/js/audio.js`: synthesized ambience
 - `app/js/game.js`: timer state machine, HUD, menus, cooler, catch log and trip map panel
 - `app/mockups/`: the campsite mockup page (not loaded by the game)
+- `tools/`: `snap-game.js` (the screenshots), `snap-campsites.js` (the mockup pictures), `make-icon.js` (the app icons), `serve.js` (the browser preview)
 
 Everything is drawn in code at 320×180 and scaled up. Static scenery is cached, and only the small animated parts redraw at about 12 fps. Drawing pauses while the window is hidden.
 
@@ -193,7 +172,7 @@ Almost every sound is synthesized live with Web Audio; the one recording is the 
 - **Loons:** wails and tremolos echoing over the lake, most often at dusk and dawn and on the canoe trip.
 - **Night:** crickets, and now and then a barred owl ("who cooks for you").
 - **Newton Lake:** wind and lapping water in the hammock, and the falls faint in the distance while canoe fishing on the narrows.
-- **Jackfish Bay:** green frogs calling from the marsh at camp, in the canoe and while stargazing.
+- **Jackfish Bay:** green frogs calling from the marsh at camp, in the canoe and while stargazing, and the loons calling twice as often out in the canoe.
 - **Pipestone Bay:** more wind off the open bay, at camp and out in the canoe. In rain there's no tarp on the ledge, so no pitter on it. Sitting out the storm has heavy rain on the tarp, wind off the bay and thunder rolling in now and then, fading off into the distance on the break.
 - **Paddling:** a real paddle stroke each time the blade goes in, rotating through four recordings, whenever the camper is paddling (the paddling task, and paddling back from canoe fishing).
 - **Portaging:** footsteps in time with the walk (duff and needles, cedar roots, or hollow boardwalk planks), the yoke creaking under the canoe, and the falls: a deep roar under a hiss of spray that grows as you near them and fills the put-in. On the swamp portage and at Jackfish Bay, green frogs, and a beaver's tail slap when it dives.
@@ -210,11 +189,11 @@ Avoid Ambient-Mixer (CC Sampling Plus) and Macaulay Library (not free to reuse);
 
 ## Roadmap
 
-Tasks to add (not blueberry picking): collecting firewood, filtering water, pitching camp, sitting out a rainstorm, night watch / stargazing, dishes, hiking around the island (maybe).
+Tasks to add (not blueberry picking): collecting firewood, filtering water, pitching camp, dishes, hiking around the island (maybe). (Sitting out a rainstorm and stargazing are in: Pipestone Bay's and Jackfish Bay's own tasks.)
 
 Later:
 - **Package the app:** the portable .exe and icon are done. The Mac build is set up (built on GitHub). Still to come: an installer with a Start-menu shortcut, and notarizing the Mac app.
-- **More of the trip:** the route, portages, map and all four camps are in. Still to come: paddling scenes that look like each lake.
+- **More of the trip:** the route, portages, map and all four camps are in. Still to come: paddling scenes that look like each lake, and something at camp that grows over the trip so each stop feels further along.
 
 On the back burner (low priority):
 - **Shore fishing at Fall Lake only:** shore fishing belongs to the Fall Lake campsite. Each later stop has its own task in its place: Newton Lake has the hammock, Pipestone Bay has sitting out the storm and Jackfish Bay has stargazing.

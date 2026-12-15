@@ -1,8 +1,9 @@
-// Saves each campsite mockup (and the trip map) as a 3x PNG in docs/campsites.
-// Run: npx electron tools/snap-campsites.js
+// Saves campsite mockups (and the mockup page's trip map) as 3x PNGs in docs/campsites.
+// Run: npx electron tools/snap-campsites.js [card ids...]   (no ids: every card)
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), out = path.join(root, 'docs', 'campsites');
+const only = process.argv.slice(2).filter((a) => !a.startsWith('-') && !a.endsWith('.js'));
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false, width: 1400, height: 900, webPreferences: { backgroundThrottling: false } });
   await win.loadFile(path.join(root, 'app', 'mockups', 'campsites.html'));
@@ -23,6 +24,7 @@ app.whenReady().then(async () => {
   })()`);
   fs.mkdirSync(out, { recursive: true });
   for (const s of shots) {
+    if (only.length && !only.includes(s.id)) continue;
     fs.writeFileSync(path.join(out, s.id + '.png'), Buffer.from(s.url.split(',')[1], 'base64'));
     console.log('saved', s.id);
   }
