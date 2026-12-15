@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Canoe Camp: timer cover test</title>
+  <style>
+    body { margin: 0; background: #14100c; color: #f3e3c3; font-family: "Cascadia Mono", Consolas, monospace; }
+    header { padding: 14px 24px 8px; display: flex; flex-wrap: wrap; gap: 16px; align-items: baseline; }
+    h1 { margin: 0; font-size: 18px; letter-spacing: .2em; text-transform: uppercase; color: #e8b04a; }
+    header p { margin: 0; opacity: .75; font-size: 13px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; padding: 0 24px 10px; align-items: center; }
+    select, button { font: inherit; background: #3a2717; color: #f3e3c3; border: 2px solid #120b07; box-shadow: inset 0 0 0 1px #6b4a2a; padding: 4px 10px; }
+    button { cursor: pointer; }
+    button.on { background: #6b4a2a; color: #ffe7b0; }
+    #screen { display: block; width: min(96vw, calc((100vh - 120px) * 16 / 9)); aspect-ratio: 16 / 9; margin: 0 auto; image-rendering: pixelated; border: 3px solid #120b07; box-shadow: 0 0 0 2px #6b4a2a; }
+    #state { opacity: .7; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Timer cover test</h1>
+    <p>Keep the mouse still for a few seconds and the cover settles over the timer. Move the mouse over the picture and it clears. Under the open sky (stargazing) there's nothing to cover it, so the timer just fades.</p>
+  </header>
+  <div class="controls">
+    <span>Cover:</span>
+    <button id="coverLeaves" class="on">A · Leaves</button>
+    <button id="coverBough">B · A bough</button>
+    <button id="coverBirds">C · Chickadees</button>
+    <label>Scene <select id="scene">
+      <option value="canoe">Canoe fishing · Fall Lake (golden hour)</option>
+      <option value="hammock">Hammock reading · Newton Lake (day)</option>
+      <option value="storm">Sitting out the storm · Pipestone Bay</option>
+      <option value="stars">Stargazing · Jackfish Bay (night)</option>
+      <option value="cook">Cooking · Fall Lake (day)</option>
+    </select></label>
+    <span id="state"></span>
+  </div>
+  <canvas id="screen" width="320" height="180"></canvas>
+  <script src="../js/util.js"></script>
+  <script src="../js/lighting.js"></script>
+  <script src="../js/sprites.js"></script>
+  <script src="../js/scenes.js"></script>
+  <script src="../js/portage.js"></script>
+  <script src="../js/newton.js"></script>
+  <script src="../js/pipestone.js"></script>
+  <script src="../js/jackfish.js"></script>
+  <script src="../js/trip.js"></script>
+  <script src="../js/hudcover.js"></script>
+  <script src="timer-cover.js"></script>
+</body>
+</html>

@@ -180,7 +180,7 @@ function phaseDone(natural = false) {
 }
 
 const Actions = {
-  chooseTask(id) { game.screen = 'task'; game.task = id; game.count = 0; game.catch = null; game.km = 0; startPhase('focus'); },
+  chooseTask(id) { HudCover.reset(); game.screen = 'task'; game.task = id; game.count = 0; game.catch = null; game.km = 0; startPhase('focus'); },
   start() { if (game.screen === 'task' && game.phase === 'ready') startPhase('focus'); },
   togglePause() {
     if (!game.running) return Actions.start();
@@ -260,19 +260,28 @@ function getLight(hour, wx) {
 }
 
 // ---------- HUD ----------
-// "Timer on screen: Fades away" lets the timer box slip out of the way: it shows for a few seconds when a
-// phase starts, then fades, and comes back while the mouse moves over the window. It stays up while
-// paused, before you start, and for the last minute.
+// "Timer on screen" can let the timer box slip out of the way while you keep still: it fades, or leaves
+// drift down over it, or chickadees land on a twig in front of it (hudcover.js). Moving the mouse over the
+// window brings it back. It stays in view while paused, before you start, and for the last minute. Under
+// the open sky (stargazing) there's nothing to cover it, so leaves and chickadees just fade it.
+const HUD_STYLES = ['show', 'fade', 'leaves', 'birds'];
+const HUD_LABELS = { show: 'Always', fade: 'Fades away', leaves: 'Leaves', birds: 'Chickadees' };
+const HUD_STILL = 4;                                            // seconds of stillness before it goes
 let hudWoke = Date.now();
 function wakeHud() { hudWoke = Date.now(); }
-function hudAlpha() {
-  if (settings.timerHud !== 'fade' || game.phase === 'ready' || game.paused || game.remain <= 60) return 1;
-  const idle = (Date.now() - hudWoke) / 1000;
-  return idle < 4 ? 1 : Math.max(0, 1 - (idle - 4) / 1.5);
+const hudHeld = () => game.phase === 'ready' || game.paused || game.remain <= 60;
+const hudIdle = () => (Date.now() - hudWoke) / 1000;
+function hudStyle(scene) {
+  const s = HUD_STYLES.includes(settings.timerHud) ? settings.timerHud : 'show';
+  return (s === 'leaves' || s === 'birds') && scene && scene.openSky ? 'fade' : s;
+}
+function hudAlpha(style) {
+  if (style !== 'fade' || hudHeld()) return 1;
+  return hudIdle() < HUD_STILL ? 1 : Math.max(0, 1 - (hudIdle() - HUD_STILL) / 1.5);
 }
 const fmt = (s) => { s = Math.ceil(s); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 
-function drawHUD(ctx, L, t) {
+function drawHUD(ctx, L, t, dt = 1 / 12, scene = currentScene().scene) {
   const cream = '#f3ead6', dim = 'rgba(243,234,214,0.75)';
   if (game.screen === 'home') {
     const label = (settings.time === 'auto' ? '' : TIME_LABELS[settings.time] + ' · ') + WEATHER[activeWeather()].label;
@@ -290,8 +299,15 @@ function drawHUD(ctx, L, t) {
   else sub = 'Night at camp';
   if (game.phase === 'ready') sub = 'Ready · ' + sub;
   drawNotice(ctx, cream);
-  const a = hudAlpha();
-  if (a <= 0) return;
+  const style = hudStyle(scene), covered = style === 'leaves' || style === 'birds';
+  if (covered) HudCover.update(dt, !hudHeld() && hudIdle() > HUD_STILL, style, t);
+  const a = covered ? 1 - 0.45 * HudCover.amt : hudAlpha(style);   // the box dims a little under a cover
+  if (a > 0) drawTimerBox(ctx, t, title, sub, a);
+  if (covered) HudCover.draw(ctx, L, t);
+}
+
+function drawTimerBox(ctx, t, title, sub, a) {
+  const cream = '#f3ead6', dim = 'rgba(243,234,214,0.75)';
   ctx.save(); ctx.globalAlpha = a;
   const timeStr = fmt(game.phase === 'ready' ? DUR.focus : game.remain);
   const tw = textWidth(timeStr, true, 2);
@@ -376,7 +392,7 @@ function frame() {
     Ambience.cast(CAST_FLIGHT, Math.max(-0.6, Math.min(0.6, (scene.st.tx / W) * 2 - 1)));
   }
   scene.draw(ctx, layers, L, tSec, mode || game, dt);           // camp scenes get their mode ('idle' or 'sleep'), the rest the game
-  drawHUD(ctx, L, tSec);
+  drawHUD(ctx, L, tSec, dt, scene);
 }
 
 // ---------- DOM UI ----------
@@ -406,7 +422,7 @@ const UI = {
     $('timeVal').textContent = TIME_LABELS[settings.time];
     $('weatherVal').textContent = WEATHER_LABELS[settings.weather] + (settings.weather === 'auto' ? ` (${WEATHER[activeWeather()].label})` : '');
     $('chimeVal').textContent = settings.chime ? 'On' : 'Off';
-    $('hudVal').textContent = settings.timerHud === 'fade' ? 'Fades away' : 'Always';
+    $('hudVal').textContent = HUD_LABELS[settings.timerHud] || HUD_LABELS.show;
     $('focusVal').textContent = `${settings.focusMin} min`;
     $('shortVal').textContent = `${settings.shortMin} min`;
     $('longVal').textContent = `${settings.longMin} min`;
@@ -544,8 +560,9 @@ function wireUI() {
   $('weatherPrev').onclick = () => { settings.weather = cycle(WEATHER_ORDER, settings.weather, -1); saveSettings(); UI.sync(); };
   $('weatherNext').onclick = () => { settings.weather = cycle(WEATHER_ORDER, settings.weather, 1); saveSettings(); UI.sync(); };
   $('chimeToggle').onclick = () => { settings.chime = !settings.chime; saveSettings(); UI.sync(); if (settings.chime) chime(); };
-  $('hudToggle').onclick = () => { settings.timerHud = settings.timerHud === 'fade' ? 'show' : 'fade'; saveSettings(); wakeHud(); UI.sync(); };
-  window.addEventListener('pointermove', wakeHud);   // the timer fades back in while the mouse moves over the window
+  $('hudPrev').onclick = () => { settings.timerHud = cycle(HUD_STYLES, settings.timerHud, -1); saveSettings(); wakeHud(); UI.sync(); };
+  $('hudNext').onclick = () => { settings.timerHud = cycle(HUD_STYLES, settings.timerHud, 1); saveSettings(); wakeHud(); UI.sync(); };
+  window.addEventListener('pointermove', wakeHud);   // the timer comes back while the mouse moves over the window
   const stepper = (id, key, steps) => {
     const go = (dir) => {
       const i = steps.indexOf(settings[key]), j = i < 0 ? steps.indexOf(steps.reduce((a, b) => (Math.abs(b - settings[key]) < Math.abs(a - settings[key]) ? b : a))) : i + dir;

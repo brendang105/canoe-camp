@@ -117,7 +117,7 @@ The trip map, paddling up Pipestone Bay to the ledge camp:
 - **Timer:** focus length (5–90 min), short break (1–15 min), long break (5–60 min), and how many focus sessions come before the long break (1–8). A change takes effect from the next phase.
 - **Ambience:** volume from Off to 100% (default 60%). It keeps playing while the window is minimized.
 - **Paddling:** a slider for the paddle strokes alone, from Off to 200% (100% is the normal level). Letting go of it plays a sample stroke so you can hear the level.
-- **Timer on screen:** Always, or Fades away: the timer box shows for a few seconds when a session or break starts, then fades out of the way, and fades back in while you move the mouse over the window. It stays up while paused, before you start a focus, and for the last minute.
+- **Timer on screen:** Always (the default); Fades away; Leaves, where green leaves drift down and settle over the timer box; or Chickadees, where a twig swings in and four chickadees land on it across the timer. They come after a few seconds of keeping still, and moving the mouse over the window brings the timer back (the leaves blow off in a gust, the chickadees flit away). The timer stays in view while paused, before you start a focus, and for the last minute. Under the open sky while stargazing there's nothing to cover it, so Leaves and Chickadees just fade it. To compare them, including a spruce bough that didn't make it in, run `npm run serve` and open http://localhost:5178/mockups/timer-cover.html.
 - **End chime:** on or off.
 
 ## Catch log
@@ -155,8 +155,9 @@ To see all the mockups animated, run `npm run serve` and open http://localhost:5
 - `app/js/portage.js`: the portage trails and the put-in scenes (waterfalls, Jackfish Bay)
 - `app/js/map.js`: the trip map
 - `app/js/audio.js`: synthesized ambience
+- `app/js/hudcover.js`: the leaves and chickadees that can cover the timer
 - `app/js/game.js`: timer state machine, HUD, menus, cooler, catch log and trip map panel
-- `app/mockups/`: the campsite mockup page (not loaded by the game)
+- `app/mockups/`: the campsite mockups and the timer cover test (not loaded by the game)
 - `tools/`: `snap-game.js` (the screenshots), `snap-campsites.js` (the mockup pictures), `make-icon.js` (the app icons), `serve.js` (the browser preview)
 
 Everything is drawn in code at 320×180 and scaled up. Static scenery is cached, and only the small animated parts redraw at about 12 fps. Drawing pauses while the window is hidden.

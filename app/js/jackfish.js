@@ -349,6 +349,7 @@ function aurora(ctx, L, t) {
 }
 const StargazingScene = {
   id: 'stars-jackfish',
+  openSky: true,                                       // nothing up there to cover the timer: it just fades
   water: [SKY.HZ + 2, 156],
   audio: () => ({ open: true, wind: 0.04, frogs: 4 }),
   build(L) {
