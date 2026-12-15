@@ -1,7 +1,7 @@
 'use strict';
 // Ambience, all synthesized with Web Audio (no recordings, so nothing to license):
 // wind in the pines, lake lapping, rain and drips on the tarp, campfire crackle, the canister
-// stove, frying, crickets, songbirds, loons, a barred owl, waterfalls, footsteps on the portage, the yoke
+// stove, the pan spitting, crickets, songbirds, loons, a barred owl, waterfalls, footsteps on the portage, the yoke
 // creaking, green frogs and a beaver's tail slap. The exceptions are the paddle (four recorded strokes
 // from EpicWizard's 'Water - Paddle Strokes' pack on Freesound, CC0, played in turn) and the rod cast
 // (mwchristian95's 'Fishing Reel Cast W/ Splash' on Freesound, CC0).
@@ -84,9 +84,7 @@ const Ambience = (() => {
     chain(loopSource(brown), filter('lowpass', 170), gain(0.9), bus.fire);
     // canister stove: a steady blue roar
     chain(loopSource(noise), filter('bandpass', 380, 1.2), filter('lowpass', 900), gain(2.2), bus.stove);
-    // frying: high hiss that flutters
-    env.sizzle = gain(0.6);
-    chain(loopSource(noise), filter('highpass', 3200), filter('peaking', 6500, 1), env.sizzle, bus.sizzle);
+    // the pan: no steady hiss (it sounded like rain), just a snap or pop now and then (scheduled below)
     // three crickets, each a sine gated into chirps
     for (let i = 0; i < 3; i++) {
       const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = 4300 + i * 260 + R() * 120;
@@ -329,7 +327,7 @@ const Ambience = (() => {
     const h = s.hour;
     const tod = h >= 22 || h < 4.8 ? 'night' : h < 7.5 ? 'dawn' : h < 18.5 ? 'day' : h < 20.5 ? 'golden' : 'dusk';
     const rain = s.wx === 'rain', fog = s.wx === 'fog';
-    const m = { wind: 0.35, water: 0.15, rain: 0, tarp: 0, fire: 0, crackle: 0, stove: 0, sizzle: 0, crickets: 0, birds: 0, loons: 0, owl: 0, paddle: false, falls: 0, steps: 0, frogs: 0, thunder: 0 };
+    const m = { wind: 0.35, water: 0.15, rain: 0, tarp: 0, fire: 0, crackle: 0, stove: 0, sizzle: 0, spits: 0, crickets: 0, birds: 0, loons: 0, owl: 0, paddle: false, falls: 0, steps: 0, frogs: 0, thunder: 0 };
     const x = s.extra || {};
     const place = (s.scene || '').split('-')[0];
     const cooking = place === 'cook' && s.phase === 'focus' && s.running;
@@ -348,8 +346,10 @@ const Ambience = (() => {
       case 'trail': m.wind = 0.55; m.water = 0.08; m.loons = 0.3; break;
       case 'cook':
         m.water = 0.06;
-        if (rain) { m.stove = s.phase === 'short' ? 0 : 0.3; m.sizzle = cooking ? 0.42 : 0; }
-        else { m.fire = s.phase === 'short' ? 0.35 : 0.65; m.crackle = s.phase === 'short' ? 4 : 8; m.sizzle = cooking ? 0.38 : 0; }
+        // the campfire (or the stove in rain), and now and then the pan snaps, crackles or pops
+        if (rain) { m.stove = s.phase === 'short' ? 0 : 0.3; m.spits = cooking ? 0.3 : 0; }
+        else { m.fire = s.phase === 'short' ? 0.35 : 0.55; m.crackle = s.phase === 'short' ? 4 : 3; m.spits = cooking ? 0.25 : 0; }
+        m.sizzle = m.spits ? 0.4 : 0;
         m.loons = 0.4; break;
     }
     if (rain) {
@@ -393,10 +393,15 @@ const Ambience = (() => {
       rumble(t + 0.7 + R() * 0.9, 2.2 + R() * 1.6, 0.6 * a, 'lowpass', 80 + R() * 40, (R() - 0.5) * 0.8);
       next.thunder = t + (8 + R() * 14) / a;
     } else next.thunder = null;
-    if (m.sizzle > 0) {
-      while (next.pops < ahead) { burst(next.pops, 0.003, 0.2 + R() * 0.4, 'highpass', 5500 + R() * 3000, 0.7, bus.sizzle, (R() - 0.5) * 0.4); next.pops += expo(1 / 24); }
-      while (next.flutter < ahead) { env.sizzle.gain.setTargetAtTime(0.35 + R() * 0.65, next.flutter, 0.04); next.flutter += 0.07 + R() * 0.12; }
-    } else next.pops = next.flutter = ahead;
+    if (m.spits > 0) {                                                                           // the pan: a snap now and then, a little crackle after it, sometimes a pop
+      while (next.pops < ahead) {
+        const t = next.pops, pan = (R() - 0.5) * 0.4;
+        burst(t, 0.004 + R() * 0.006, 0.45 + R() * 0.5, 'bandpass', 2400 + R() * 2600, 1.2, bus.sizzle, pan);
+        for (let i = 0, n = Math.floor(R() * 4); i < n; i++) burst(t + 0.03 + R() * 0.2, 0.003, 0.15 + R() * 0.25, 'highpass', 3500 + R() * 3000, 0.7, bus.sizzle, pan);
+        if (R() < 0.3) burst(t + 0.02 + R() * 0.1, 0.025, 0.35 + R() * 0.3, 'bandpass', 500 + R() * 400, 1.4, bus.sizzle, pan);
+        next.pops = t + 0.8 + expo(1 / m.spits);
+      }
+    } else next.pops = ahead;
     while (next.wave < ahead) {                                                                   // swells and a slap on the rock / hull
       const t = next.wave, a = 0.45 + R() * 0.55;
       env.water.gain.setTargetAtTime(a, t, 0.35); env.water.gain.setTargetAtTime(0.12, t + 0.9, 0.6);

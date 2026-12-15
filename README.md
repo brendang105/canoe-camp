@@ -166,7 +166,7 @@ Almost every sound is synthesized live with Web Audio; the two recordings are th
 
 - **Always:** gusting wind in the pines, and the lake lapping (louder on the shore and in the canoe, where waves slap the rock and hull).
 - **Fire:** crackles, pops and the low breath of the flames at camp and while cooking; embers only at night.
-- **Cooking:** sizzle and spitting oil while the pan is on; the canister stove's roar when cooking in rain.
+- **Cooking:** the campfire, with the pan giving an occasional snap, crackle or pop while it's on (no steady sizzle); in rain, the canister stove's roar with the same occasional pops.
 - **Rain:** steady hiss with drops; under the tarp at camp or while cooking, a pitter on the tarp too. Birds and crickets go quiet.
 - **Birds by time of day:** dawn chorus and daytime white-throated sparrows, chickadees and red-eyed vireos; hermit thrushes at golden hour and dusk.
 - **Loons:** wails and tremolos echoing over the lake, most often at dusk and dawn and on the canoe trip.
