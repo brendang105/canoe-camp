@@ -437,3 +437,98 @@ const HammockScene = {
     finishScene(ctx, layers, L, t, this.water);
   },
 };
+
+// ---------- PADDLING down Newton Lake ----------
+// Newton Lake is a narrow one, so the far shore is close: a tall wall of spruce, pine and birch with granite at
+// its foot. Nearer in, granite faces slide past with jack pines leaning out off them and cedars hanging over
+// the water. Few lily pads; boulders just under the surface; a merganser hen and her brood. The paddling
+// itself comes from PaddleScene.
+const NewtonPaddleScene = {
+  ...PaddleScene,
+  id: 'paddle-newton',
+  loons: null, rings: [], scroll: 0, speed: 0,
+  build(L) {
+    setRim(L);
+    const S = L.S, HZ = PD.hz, MWL = PD.mwl;
+    const base = makeLayer(), far = makeLayer(PD.far, H), mid = makeLayer(PD.mid, H), pads = makeLayer(PD.pads, H), near = makeLayer(PD.near, H), front = makeLayer(PD.front, H);
+    drawSky(base.x, L, HZ + 1); drawCelestial(base.x, L); drawClouds(base.x, L, 4, 46, 33);
+    ridge(base.x, L, 71, HZ, 52, 66, 0.9); mistBand(base.x, L, 54, HZ - 54, 0.28);
+    drawWater(base.x, L, HZ + 1, 19);
+
+    // the far shore, close across the narrows: a tall wall of forest, birches showing, granite at its foot
+    const fs = makeLayer(PD.far, H);
+    tile3(PD.far, (off) => {
+      const r = rng(72);
+      mixedForest(fs.x, L, r, off - 4, off + PD.far + 4, HZ - 1, 26, 46, 0.56);
+      for (let i = 0; i < 16; i++) birchTree(fs.x, S, r, { x: off + r() * PD.far, base: HZ - 1, h: 26 + r() * 14, depth: 0.54 });
+      for (const [a, b] of [[30, 120], [260, 330], [470, 600]]) granite(fs.x, S, r, off + a, off + b, (x) => HZ - 2 - Math.round(Math.sin(((x - off - a) / (b - a)) * Math.PI) * 3), HZ + 2, { depth: 0.6, wet: HZ + 3 });
+    });
+    reflect(far.x, fs.c, HZ + 2, L, 0.5, PD.far);
+    far.x.drawImage(fs.c, 0, 0);
+    mistBand(far.x, L, HZ - 10, 11, 0.26, PD.far);
+
+    // nearer in: granite faces stepping down to the water, jack pines leaning out and cedars hanging over
+    const ms = makeLayer(PD.mid, H), dM = 0.42;
+    // a face rises steeply from the water and steps down in ledges toward its ends, in humps
+    const face = (x0, x1, hgt, seed) => {
+      const r = rng(seed), top = (x) => {
+        const u = (x - x0) / (x1 - x0), env = Math.min(1, u * 7, (1 - u) * 4);
+        const h = hgt * env * (0.68 + 0.32 * Math.sin(x * 0.045 + seed)) + Math.sin(x * 0.19) * 1.2;
+        return MWL - Math.max(0, Math.round(h / 2) * 2);
+      };
+      mixedForest(ms.x, L, r, x0 + 6, x1 - 10, MWL - 2, 12 + hgt, 30 + hgt, dM + 0.04, 18);
+      granite(ms.x, S, r, x0, x1, top, MWL + 1, { depth: dM, wet: MWL + 2 });
+      const on = (x) => top(Math.round(x)) + 2;          // a tree's foot on the rock
+      return [r, on];
+    };
+    let [r, on] = face(30, 250, 16, 73);
+    pineTree(ms.x, S, r, { x: 70, base: on(70), h: 58, tw: 2, depth: dM, spread: 1.1, low: 0.5, clumps: 8, lean: 0.25, fluff: 1.8 });
+    pineTree(ms.x, S, r, { x: 228, base: on(228), h: 44, tw: 2, depth: dM, spread: 1.0, low: 0.5, clumps: 7, lean: 0.55, fluff: 1.7 });   // leaning far out over the water
+    cedarTree(ms.x, S, r, { x: 150, base: on(150), h: 30, lean: 0.4, depth: dM });
+    [r, on] = face(400, 560, 22, 74);
+    for (const [x, h, lean] of [[430, 70, 0.1], [470, 62, -0.1], [520, 52, 0.3]]) pineTree(ms.x, S, r, { x, base: on(x), h, tw: 2, depth: dM, spread: 1.2, low: 0.55, clumps: 9, lean, fluff: 1.9 });
+    cedarTree(ms.x, S, r, { x: 548, base: on(548), h: 24, lean: 0.7, depth: dM });
+    snag(ms.x, S, r, { x: 498, base: on(498), h: 34, lean: 0.08, tw: 1, depth: dM, branches: 4 });
+    [r, on] = face(700, 900, 12, 75);
+    birchTree(ms.x, S, r, { x: 740, base: on(740), h: 40, depth: dM, clumps: 4 });
+    pineTree(ms.x, S, r, { x: 790, base: on(790), h: 66, tw: 2, depth: dM, spread: 1.3, low: 0.5, clumps: 10, lean: 0.15, fluff: 2 });
+    cedarTree(ms.x, S, r, { x: 878, base: on(878), h: 26, lean: 0.6, depth: dM });
+    reflect(mid.x, ms.c, MWL + 1, L, 0.5, PD.mid);
+    mid.x.drawImage(ms.c, 0, 0);
+    mistBand(mid.x, L, MWL + 2, 24, 0.1, PD.mid);
+
+    // a few lily pads in the quiet bays
+    const rp = rng(76);
+    for (const [cx, n] of [[120, 4], [460, 5]]) for (let i = 0; i < n; i++)
+      lilyPad(pads.x, S, rp, cx + (rp() - 0.5) * 30, 118 + rp() * 14, 2 + Math.round(rp() * 2), rp() < 0.15);
+
+    // near water: boulders just under the surface, and a sunken log
+    const rn = rng(77), sub = rgba(mixHex(S(P.graniteD), '#1a2830', 0.55), 0.55), subL = rgba(S(P.granite), 0.22);
+    for (const [cx, cy, rx] of [[90, 168, 14], [118, 174, 9], [380, 162, 18], [560, 172, 12]]) {
+      ellipseFill(near.x, cx, cy, rx, rx * 0.3, sub, rn, 1.5);
+      ellipseFill(near.x, cx - 2, cy - 1, rx * 0.6, rx * 0.15, subL, rn, 1);
+    }
+    for (let i = 0; i < 5; i++) lilyPad(near.x, S, rn, 250 + (rn() - 0.5) * 50, 160 + rn() * 14, 5 + Math.round(rn() * 2), rn() < 0.2);
+    line(near.x, 460, 178, 520, 170, rgba(S(P.trunkD), 0.6), 3);
+
+    // foreground: a granite knob with a juniper on it, a dead pine lying in the water, ferns on a bank
+    const f = front.x, rf = rng(78), dk = (h, k = 0.55) => mixHex(S(h), '#0a0d12', k);
+    ellipseFill(f, 300, 196, 46, 26, dk(P.graniteD, 0.4), rf, 2);
+    ellipseFill(f, 296, 193, 38, 21, dk(P.granite, 0.3), rf, 2);
+    ellipseFill(f, 288, 176, 20, 4, dk(P.graniteL, 0.25), rf, 1.5);
+    for (let i = 0; i < 30; i++) clump(f, rf, 280 + rf() * 30, 172 + rf() * 4, 3, 1.5, dk(P.pineD, 0.6), dk(P.pine, 0.55), dk(P.pineL, 0.5));
+    rect(f, 252, 180, 96, H - 180, 'rgba(18,30,40,0.5)');
+    for (let i = 0; i < 24; i++) px(f, 254 + rf() * 90, 179 - (rf() < 0.3 ? 1 : 0), 'rgba(220,232,242,0.45)');
+    const lg = dk(P.trunkD, 0.45), lgL = dk(P.trunkL, 0.4);
+    line(f, 760, 184, 880, 168, lg, 4); line(f, 760, 183, 880, 167, lgL);
+    for (const [x, y, dx, dy] of [[800, 178, -6, -12], [830, 174, 4, -14], [860, 171, -3, -10]]) line(f, x, y, x + dx, y + dy, lg);
+    foregroundPlants(f, L, rng(79), 1100, 1180, { leaves: 12, cattails: 0, rise: 14 });
+    return Object.assign({ base, far, mid, pads, near, front }, buildOverlays(L));
+  },
+  // the loons, and now and then a merganser hen leading her brood along the shore
+  wildlife(ctx, L, t, dt, sc) {
+    this.drawLoons(ctx, L, dt, sc);
+    const x = ((((700 - sc * 0.6 - t * 2) % 960) + 960) % 960) - 40;   // swimming slowly the other way, the brood behind
+    if (x < W + 10) { merganser(ctx, L, Math.round(x), 124, true, -1); for (let i = 1; i <= 5; i++) merganser(ctx, L, Math.round(x + 4 + i * 4), 124 + (i % 2), false, -1); }
+  },
+};

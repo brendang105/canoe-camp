@@ -28,12 +28,12 @@ function whitecaps(ctx, L, t, x0 = 150, y0 = 104, w = 180, h = 70, n = 26) {
 }
 // x looping from x0 to x1 at `speed` px/s
 const loopX = (t, speed, x0, x1, off = 0) => x0 + ((((t * speed + off) % (x1 - x0)) + (x1 - x0)) % (x1 - x0));
-// a merganser hen (lead) or one of her ducklings
-function merganser(ctx, L, x, y, lead) {
-  const S = (h) => L.S(h, 0.2);
-  if (lead) { rect(ctx, x, y - 2, 6, 2, S('#8a8a8a')); rect(ctx, x + 5, y - 4, 2, 2, S('#a04a2a')); px(ctx, x + 4, y - 4, S('#a04a2a')); px(ctx, x + 7, y - 3, S('#c86a3a')); }
-  else { rect(ctx, x, y - 1, 3, 1, S('#7a6a5a')); px(ctx, x + 2, y - 2, S('#8a5a3a')); }
-  ctx.fillStyle = rgba(L.S('#dfe8ee'), 0.3); ctx.fillRect(x - (lead ? 4 : 2), y, lead ? 3 : 2, 1);
+// a merganser hen (lead) or one of her ducklings, facing dir (1 right, -1 left), a ripple trailing behind
+function merganser(ctx, L, x, y, lead, dir = 1) {
+  const S = (h) => L.S(h, 0.2), w = lead ? 6 : 3, at = (dx, ww = 1) => (dir > 0 ? x + dx : x + w - dx - ww);
+  if (lead) { rect(ctx, x, y - 2, 6, 2, S('#8a8a8a')); rect(ctx, at(5, 2), y - 4, 2, 2, S('#a04a2a')); px(ctx, at(4), y - 4, S('#a04a2a')); px(ctx, at(7), y - 3, S('#c86a3a')); }
+  else { rect(ctx, x, y - 1, 3, 1, S('#7a6a5a')); px(ctx, at(2), y - 2, S('#8a5a3a')); }
+  ctx.fillStyle = rgba(L.S('#dfe8ee'), 0.3); ctx.fillRect(at(lead ? -4 : -2, lead ? 3 : 2), y, lead ? 3 : 2, 1);
 }
 // a bald eagle perched, seen from far off
 function perchedEagle(ctx, L, x, y, d = 0.3) {
@@ -165,7 +165,7 @@ const PipestoneCampScene = {
     ctx.drawImage(layers.isl.c, 0, 0);
     pelicanLine(ctx, L, t, 88);
     gulls(ctx, L, t);
-    if (!L.night) { const mx = 330 - loopX(t, 4, 0, 140); merganser(ctx, L, mx, 160, true); for (let k = 1; k <= 4; k++) merganser(ctx, L, mx + 6 + k * 5, 160 + (k % 2), false); }
+    if (!L.night) { const mx = 330 - loopX(t, 4, 0, 140); merganser(ctx, L, mx, 160, true, -1); for (let k = 1; k <= 4; k++) merganser(ctx, L, mx + 6 + k * 5, 160 + (k % 2), false, -1); }   // swimming left, the brood behind
     ctx.drawImage(layers.back.c, 0, 0);
     if (!wet) {                                                                 // a shirt and socks on the line, lifting in the wind
       const sw = Math.sin(t * 1.3);
@@ -478,5 +478,91 @@ const StormScene = {
     finishScene(ctx, layers, L, t, this.water);
     // the flash lights up everything, then the dark comes back
     if (s && s.on) { ctx.fillStyle = `rgba(225,228,255,${rest ? 0.06 : L.night ? 0.32 : 0.2})`; ctx.fillRect(0, 0, W, H); }
+  },
+};
+
+// ---------- PADDLING across Pipestone Bay ----------
+// Big open water: the far shore is a thin line on the horizon with gaps of open water, and bare granite islands
+// slide past, a few wind-bent pines on them, white pelicans resting on one and an eagle on a dead pine on
+// another. No lily pads out here: whitecaps instead, and gulls overhead. A granite reef breaks the surface
+// close by now and then. The paddling itself comes from PaddleScene.
+const PipestonePaddleScene = {
+  ...PaddleScene,
+  id: 'paddle-pipestone',
+  loons: null, rings: [], scroll: 0, speed: 0,
+  audio: () => ({ wind: 0.12 }),
+  build(L) {
+    setRim(L);
+    const S = L.S, HZ = PD.hz, MWL = PD.mwl;
+    const base = makeLayer(), far = makeLayer(PD.far, H), mid = makeLayer(PD.mid, H), pads = makeLayer(PD.pads, H), near = makeLayer(PD.near, H), front = makeLayer(PD.front, H);
+    drawSky(base.x, L, HZ + 1); drawCelestial(base.x, L); drawClouds(base.x, L, 5, 66, 37);
+    ridge(base.x, L, 81, HZ, 86, 93, 0.9);
+    mistBand(base.x, L, HZ - 12, 12, 0.3);
+    drawWater(base.x, L, HZ + 1, 21);
+
+    // the far shore: a thin line of spruce with open water between
+    const fs = makeLayer(PD.far, H);
+    tile3(PD.far, (off) => {
+      const r = rng(94);
+      for (const [a, b, lo, hi] of [[0, 150, 2, 5], [210, 330, 3, 6], [380, 520, 1, 4], [560, 640, 2, 5]]) farShore(fs.x, L, r, off + a, off + b, HZ + 1, lo, hi, 0.78);
+    });
+    reflect(far.x, fs.c, HZ + 2, L, 0.4, PD.far);
+    far.x.drawImage(fs.c, 0, 0);
+
+    // bare granite islands, a few wind-bent pines on them
+    const ms = makeLayer(PD.mid, H), dM = 0.5;
+    // a whaleback: low and rounded, the way the glacier left it
+    const isle = (x0, x1, hgt, seed) => {
+      const r = rng(seed), top = (x) => { const u = (x - x0) / (x1 - x0); return MWL - Math.round(hgt * Math.pow(Math.max(0, Math.sin(u * Math.PI)), 0.6) * (0.8 + 0.2 * Math.sin(x * 0.07 + seed)) + Math.sin(x * 0.23) * 0.6); };
+      granite(ms.x, S, r, x0, x1, top, MWL + 1, { depth: dM, wet: MWL + 2 });
+      return [r, (x) => top(Math.round(x)) + 2];          // and where a foot stands on it
+    };
+    let [r, on] = isle(40, 230, 9, 95);                           // the big one, a few pines blown into flags
+    for (const [x, h, lean] of [[90, 50, 0.35], [130, 40, 0.45], [180, 30, 0.5]]) pineTree(ms.x, S, r, { x, base: on(x), h, tw: 2, depth: dM, spread: 0.9, low: 0.62, clumps: 6, lean, fluff: 1.6 });
+    for (let i = 0; i < 6; i++) { const x = 70 + r() * 130; spruceTree(ms.x, S, r, { x, base: on(x), h: 10 + r() * 10, w: 3, depth: dM + 0.04, phase: i }); }
+    [r, on] = isle(380, 450, 5, 96);                              // the pelicans' rock
+    const pw = S('#f2f0ea', dM - 0.2), pb = S('#e0a040', dM - 0.2);
+    for (const x of [392, 401, 412, 420, 434]) { const y = on(x + 2) - 2; rect(ms.x, x, y - 2, 4, 3, pw); rect(ms.x, x + 3, y - 4, 2, 2, pw); px(ms.x, x + 5, y - 3, pb); }
+    [r, on] = isle(620, 700, 7, 97);                              // a dead pine with the eagle on it
+    snag(ms.x, S, r, { x: 660, base: on(660), h: 44, lean: -0.05, tw: 2, depth: dM, branches: 5 });
+    perchedEagle(ms.x, L, 659, on(660) - 47, dM);
+    isle(820, 900, 4, 98);
+    reflect(mid.x, ms.c, MWL + 1, L, 0.45, PD.mid);
+    mid.x.drawImage(ms.c, 0, 0);
+
+    // near: a shoal showing through the water
+    const rn = rng(99), sub = rgba(mixHex(S(P.graniteD), '#1a2830', 0.5), 0.5);
+    ellipseFill(near.x, 420, 170, 30, 7, sub, rn, 2);
+    ellipseFill(near.x, 470, 176, 16, 4, sub, rn, 1.5);
+
+    // foreground: a granite reef just breaking the surface, waves washing over it, a gull standing on it
+    const f = front.x, rf = rng(100), dk = (h, k = 0.55) => mixHex(S(h), '#0a0d12', k);
+    for (const [cx, rx] of [[520, 52], [590, 24]]) {
+      ellipseFill(f, cx, 190, rx, 16, dk(P.graniteD, 0.4), rf, 2);
+      ellipseFill(f, cx - 4, 188, rx * 0.8, 12, dk(P.granite, 0.3), rf, 2);
+      ellipseFill(f, cx - 10, 177, rx * 0.45, 3, dk(P.graniteL, 0.25), rf, 1.5);
+    }
+    rect(f, 460, 181, 160, H - 181, 'rgba(18,30,40,0.5)');
+    for (let i = 0; i < 60; i++) px(f, 462 + rf() * 156, 180 - (rf() < 0.4 ? 1 : 0), 'rgba(236,242,246,0.6)');   // foam along the rock
+    const g = dk('#eef0f2', 0.15), gD = dk('#8a9098', 0.3);
+    rect(f, 506, 168, 7, 4, g); rect(f, 504, 168, 3, 2, gD); rect(f, 511, 165, 3, 3, g); px(f, 514, 166, dk('#d8a838', 0.2)); line(f, 508, 172, 508, 174, dk('#d8a838', 0.3));
+    return Object.assign({ base, far, mid, pads, near, front }, buildOverlays(L));
+  },
+  // whitecaps out on the open water, sliding past faster the nearer they are
+  onWater(ctx, L, t, sc) {
+    const cap = rgba(L.S('#f0f4f6'), 0.85);
+    ctx.fillStyle = cap;
+    for (let i = 0; i < 44; i++) {
+      const ph = (t * 0.25 + hashF(i)) % 1;
+      if (ph > 0.55) continue;
+      const y = 102 + Math.floor(hashF(i * 3.7) * 76), f = 0.08 + ((y - 100) / 80) * 0.92;
+      const x = ((((hashF(i * 1.9) * 360 - sc * f + ph * 6) % 360) + 360) % 360) - 20;
+      ctx.fillRect(Math.round(x), y, 1 + Math.round(Math.sin((Math.PI * ph) / 0.55) * (2 + (y - 102) / 16)), 1);
+    }
+  },
+  wildlife(ctx, L, t, dt, sc) {
+    this.drawLoons(ctx, L, dt, sc);
+    gulls(ctx, L, t, 34);
+    pelicanLine(ctx, L, t, 50);
   },
 };

@@ -64,10 +64,32 @@ function heron(ctx, L, x, y, t) {
   }
   ctx.fillStyle = rgba(L.S('#dfe8ee'), 0.3); ctx.fillRect(x - 3, y + 1, 9, 1);
 }
-function beaverWake(ctx, L, x, y) {
-  ctx.fillStyle = L.S('#3a2a20'); ctx.fillRect(Math.round(x), y - 1, 4, 1); ctx.fillRect(Math.round(x) + 3, y - 2, 2, 1);
-  ctx.fillStyle = rgba(L.S('#e4ecf4'), 0.35);
-  for (let j = 1; j < 8; j++) { ctx.fillRect(Math.round(x - j * 3), y - Math.floor(j / 3), 2, 1); ctx.fillRect(Math.round(x - j * 3), y + Math.floor(j / 2), 2, 1); }
+// a beaver swimming: its head up (ear, eye, dark nose) and its wet back just showing, a V of wake spreading
+// out behind. Drawn facing right from the map; dir: 1 swimming right, -1 left. y is the waterline.
+const BEAVER_MAP = [
+  '..........E...',
+  '.........HHHH.',
+  '..LLLL..HHHeHN',
+  'BBBBBBBBBBBBBB',
+];
+function beaverWake(ctx, L, x, y, dir = -1) {
+  const S = (h) => L.S(h, 0.25), w = BEAVER_MAP[0].length, X = Math.round(x) - Math.round(w / 2);
+  const col = { B: S('#3a2a20'), L: S('#7a5a40'), H: S('#5a3e2a'), E: S('#4a3224'), e: S('#140e0a'), N: S('#140e0a') };
+  // the wake first, from the stern: two arms of a V, opening up behind
+  ctx.fillStyle = rgba(L.S('#e4ecf4'), 0.4);
+  for (let j = 1; j < 12; j++) {
+    const wx = dir > 0 ? X - j * 3 : X + w - 2 + j * 3, a = Math.floor(j / 2.5);
+    ctx.fillRect(wx, y - 1 - Math.floor(a / 2), 2, 1); ctx.fillRect(wx, y + 1 + a, 2, 1);
+  }
+  ctx.fillStyle = rgba(L.S('#e4ecf4'), 0.55); ctx.fillRect(dir > 0 ? X + w : X - 2, y, 2, 1);   // a ripple at the nose
+  BEAVER_MAP.forEach((row, r) => {
+    for (let c = 0; c < w; c++) { const ch = row[c]; if (ch !== '.') px(ctx, dir > 0 ? X + c : X + w - 1 - c, y - BEAVER_MAP.length + 1 + r, col[ch]); }
+  });
+}
+// back and forth along a stretch of water: x from x0 to x1 and back at `speed` px/s, and which way it's facing
+function pingPong(t, speed, x0, x1) {
+  const span = x1 - x0, p = (t * speed) % (2 * span);
+  return p < span ? [x0 + p, 1] : [x1 - (p - span), -1];
 }
 function wildRice(ctx, S, r, x0, x1, yAt, dens, hMax) {
   const st = S('#8a9050'), stL = S('#b0b06a'), seed = S('#d8c890');
@@ -180,10 +202,10 @@ const JackfishCampScene = {
     const sleep = mode === 'sleep', wet = !!L.wx.rain, [fx, fy] = JACKFISH.fire, fs = JACKFISH.fireS, power = sleep ? 0.4 : 1;
     ctx.drawImage(layers.base.c, 0, 0);
     waterFX(ctx, L, t, 100, 180);
-    const bw = t % 40; if (bw < 26) beaverWake(ctx, L, 260 - bw * 5, 112);
+    const bw = t % 40; if (bw < 18) beaverWake(ctx, L, 262 - bw * 5, 121);   // out in the open water, in front of the rice
     const mx = 208 - Math.sin(t * 0.03) * 10;
     if (!L.night) { moose(ctx, L, mx, 140, -1, t, false); moose(ctx, L, mx + 24, 142, -1, t, true); }
-    if (!wet) duckFamily(ctx, L, 150 + ((t * 3) % 120), 128, 1);
+    if (!wet) { const [dx, dd] = pingPong(t, 3, 104, 158); duckFamily(ctx, L, dx, 128, dd); }   // up and down short of the moose
     heron(ctx, L, 262, 160, t);
     ctx.drawImage(layers.mid.c, 0, 0);
     ctx.drawImage(layers.back.c, 0, 0);
@@ -253,7 +275,7 @@ const JackfishCanoeScene = {
     const mx = 290 - Math.sin(t * 0.03) * 6;
     if (!L.night) { moose(ctx, L, mx, 126, -1, t, false); moose(ctx, L, mx - 22, 128, 1, t, true); }
     const bw = t % 36; if (bw < 22) beaverWake(ctx, L, 236 - bw * 4, 108);
-    if (!L.wx.rain) duckFamily(ctx, L, 120 + ((t * 2.5) % 90), 120, 1, 5);
+    if (!L.wx.rain) { const [dx, dd] = pingPong(t, 2.5, 120, 200); duckFamily(ctx, L, dx, 120, dd, 5); }
   },
 };
 
@@ -389,5 +411,92 @@ const StargazingScene = {
       drawText(ctx, "It's raining: no stars tonight", W / 2, 58, '#f4d35e', { align: 'center' });
       drawText(ctx, 'Try again tomorrow', W / 2, 66, '#f4d35e', { align: 'center' });
     }
+  },
+};
+
+// ---------- PADDLING up Jackfish Bay ----------
+// A shallow bay of wild rice: a low shore of black spruce and tamarack, rice beds sliding past nearer in with
+// a beaver lodge among them, a moose and her calf feeding in the shallows, a heron stalking the edge, lily
+// pads everywhere and cattails close by. Ducks, and the loons calling more than anywhere. The paddling itself
+// comes from PaddleScene.
+const JackfishPaddleScene = {
+  ...PaddleScene,
+  id: 'paddle-jackfish',
+  loons: null, rings: [], scroll: 0, speed: 0,
+  audio: () => ({ frogs: 2, loons: 2 }),
+  build(L) {
+    setRim(L);
+    const S = L.S, HZ = PD.hz, MWL = PD.mwl;
+    const base = makeLayer(), far = makeLayer(PD.far, H), mid = makeLayer(PD.mid, H), pads = makeLayer(PD.pads, H), near = makeLayer(PD.near, H), front = makeLayer(PD.front, H);
+    drawSky(base.x, L, HZ + 1);
+    if (L.night) milkyWay(base.x, L); else { drawCelestial(base.x, L); drawClouds(base.x, L, 4, 60, 41); }
+    ridge(base.x, L, 91, HZ, 82, 91, 0.9);
+    mistBand(base.x, L, HZ - 14, 14, 0.3);
+    drawWater(base.x, L, HZ + 1, 19);
+
+    // the far shore: low, black spruce spires and tamaracks over a strip of marsh
+    const fs = makeLayer(PD.far, H);
+    tile3(PD.far, (off) => {
+      const r = rng(41);
+      mixedForest(fs.x, L, r, off - 4, off + PD.far + 4, HZ, 4, 10, 0.7);
+      for (let i = 0; i < 40; i++) blackSpruce(fs.x, S, r, { x: off + r() * PD.far, base: HZ, h: 7 + r() * 9, w: 3, depth: 0.66, phase: i });
+      for (let i = 0; i < 10; i++) tamarack(fs.x, S, r, { x: off + r() * PD.far, base: HZ, h: 10 + r() * 6, w: 3, depth: 0.64 });
+      for (let x = off; x < off + PD.far; x++) if (r() < 0.8) px(fs.x, x, HZ + 1, S(r() < 0.5 ? '#8a9050' : '#6a7a44', 0.6));   // marsh grass at the edge
+    });
+    reflect(far.x, fs.c, HZ + 2, L, 0.45, PD.far);
+    far.x.drawImage(fs.c, 0, 0);
+    mistBand(far.x, L, HZ - 6, 8, 0.3, PD.far);
+
+    // nearer in: rice beds, a beaver lodge, a grassy hummock with a tamarack and a snag
+    const ms = makeLayer(PD.mid, H), dM = 0.42, r = rng(42), SM = (h) => S(h, dM);
+    const lx = 300, ly = MWL;
+    ellipseFill(ms.x, lx, ly, 20, 7, SM('#4a3a2e'), r, 2); ellipseFill(ms.x, lx - 2, ly - 1, 15, 5, SM('#6a5240'), r, 2);
+    for (let i = 0; i < 32; i++) { const a = r() * Math.PI; line(ms.x, lx + Math.cos(a) * 4, ly - Math.sin(a) * 5, lx + Math.cos(a) * (10 + r() * 10), ly - Math.sin(a) * 4 - 1, SM(r() < 0.5 ? '#c8b89a' : '#8a6a52')); }
+    for (let x = 620; x < 760; x++) { const h = Math.round(Math.min(5, (x - 620) * 0.2, (760 - x) * 0.2)); rect(ms.x, x, MWL - h, 1, h + 1, SM(r() < 0.5 ? P.grassD : '#6a7a44')); }
+    tamarack(ms.x, S, r, { x: 670, base: MWL - 4, h: 40, w: 7, depth: dM });
+    blackSpruce(ms.x, S, r, { x: 700, base: MWL - 5, h: 46, w: 5, depth: dM, phase: 1 });
+    snag(ms.x, S, r, { x: 735, base: MWL - 3, h: 30, lean: 0.1, tw: 1, depth: dM, branches: 3 });
+    reflect(mid.x, ms.c, MWL + 1, L, 0.5, PD.mid);
+    mid.x.drawImage(ms.c, 0, 0);
+    for (const [a, b] of [[20, 270], [330, 600], [600, 800], [840, 940]]) wildRice(mid.x, S, r, a, b, (x) => MWL + 1 + Math.sin(x * 0.07) * 1.5, 0.7, 10);
+
+    // lily pads everywhere, and rice standing in the water
+    const rp = rng(43);
+    for (const [cx, n] of [[60, 9], [200, 7], [330, 10], [500, 8], [600, 6]]) for (let i = 0; i < n; i++)
+      lilyPad(pads.x, S, rp, cx + (rp() - 0.5) * 60, 116 + rp() * 22, 2 + Math.round(rp() * 2), rp() < 0.25);
+    for (const [a, b] of [[120, 170], [420, 470]]) wildRice(pads.x, S, rp, a, b, (x) => 126 + Math.sin(x * 0.2) * 3, 0.6, 12);
+
+    // near water: big pads with flowers, and rice close by
+    const rn = rng(44);
+    for (const [cx, n] of [[80, 10], [330, 8], [520, 9]]) for (let i = 0; i < n; i++)
+      lilyPad(near.x, S, rn, cx + (rn() - 0.5) * 90, 156 + rn() * 22, 5 + Math.round(rn() * 3), rn() < 0.3);
+    wildRice(near.x, (h) => mixHex(S(h), '#0a0d12', 0.2), rn, 200, 260, (x) => 168 + Math.sin(x * 0.3) * 3, 0.7, 22);
+
+    // foreground: cattail beds passing close, dark
+    const f = front.x, rf = rng(45);
+    const bed = (x0, x1, n) => { for (let i = 0; i < n; i++) {
+      const x = x0 + rf() * (x1 - x0), h = 18 + rf() * 34, lean = (rf() - 0.5) * 6, dk = (c, k) => mixHex(S(c), '#090b12', k);
+      line(f, x, H, x + lean, H - h, dk(P.grassD, 0.55 + rf() * 0.2));
+      if (rf() < 0.45) rect(f, x + lean - 1, H - h - 6, 2, 7, dk('#6a4428', 0.35));
+      else line(f, x + lean, H - h, x + lean + (rf() - 0.5) * 8, H - h - 6, dk(P.grass, 0.6));
+    } };
+    bed(150, 260, 26); bed(700, 760, 12); bed(1060, 1200, 30);
+    return Object.assign({ base, far, mid, pads, near, front }, buildOverlays(L));
+  },
+  // a moose and calf feeding and a heron on the rice edge (both in the slow band), ducks in the pads, the loons
+  wildlife(ctx, L, t, dt, sc) {
+    const at = (wx, w, f) => { const o = ((sc * f) % w + w) % w; let x = wx - o; if (x < -60) x += w; return x; };
+    if (!L.night) {
+      const mx = at(470, PD.mid, 0.3);
+      if (mx < W + 40) { moose(ctx, L, mx, PD.mwl + 4, -1, t, false); moose(ctx, L, mx - 24, PD.mwl + 6, 1, t, true); }
+    }
+    const hx = at(860, PD.mid, 0.3);
+    if (hx < W + 20) heron(ctx, L, hx, PD.mwl + 3, t);
+    if (!L.wx.rain) {                                  // swimming the other way, the ducklings behind
+      const o = (((sc * 0.6 + t * 2.5) % PD.pads) + PD.pads) % PD.pads;
+      let dx = 300 - o; if (dx < -60) dx += PD.pads;
+      if (dx < W + 30) duckFamily(ctx, L, dx, 130, -1, 5);
+    }
+    this.drawLoons(ctx, L, dt, sc);
   },
 };

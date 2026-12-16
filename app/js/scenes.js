@@ -1138,6 +1138,8 @@ const CanoeScene = {
 // ---------- PADDLING (travelling down the lake; break = drifting with the paddle across the gunwales) ----------
 // The canoe holds its place and the lake slides past in bands: far treeline, islands, lily pads, near water,
 // and now and then something big and dark in the foreground. Each band is a wide strip that tiles.
+// This is Fall Lake; the other lakes (newton.js, pipestone.js, jackfish.js) build their own bands and wildlife
+// and share the paddling: `onWater` draws over the water before the lily pads, `wildlife` after them.
 const PADDLE = { V: 9 };                     // near-water scroll at cruising pace (px/s)
 const PD = { hz: 96, mwl: 107, far: 640, mid: 960, pads: 640, near: 640, front: 1280 };
 const tile3 = (w, fn) => { for (const off of [-w, 0, w]) fn(off); };
@@ -1233,6 +1235,7 @@ const PaddleScene = {
   // A pair of loons out on the water. They sit in the lily-pad band (it slides at 0.6 of the near water), swim,
   // dive and come up somewhere else; once the canoe has left them behind, a new pair turns up ahead.
   loons: null, rings: [],
+  wildlife(ctx, L, t, dt, sc) { this.drawLoons(ctx, L, dt, sc); },
   drawLoons(ctx, L, dt, sc) {
     const F = 0.6, sx = (lo) => lo.wx - sc * F;
     const pair = (x0) => {
@@ -1294,8 +1297,9 @@ const PaddleScene = {
       const x = ((((i * 97 - sc * fx) % 340) + 340) % 340) - 10;
       ctx.fillStyle = i % 3 ? hi : lo; ctx.fillRect(Math.round(x), y, 2 + Math.round(persp * 6), 1);
     }
+    if (this.onWater) this.onWater(ctx, L, t, sc);
     band(layers.pads, PD.pads, 0.6);
-    this.drawLoons(ctx, L, dt, sc);
+    this.wildlife(ctx, L, t, dt, sc);
 
     // the canoe
     const bob = Math.round(Math.sin(t * 1.1) * 0.6 + Math.sin(t * 0.43 + 1) * 0.5);

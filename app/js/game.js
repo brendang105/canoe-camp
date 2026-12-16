@@ -72,13 +72,20 @@ const game = {
 const SCENES = { camp: CampScene, fish: FishScene, canoe: CanoeScene, trail: TrailScene, cook: CookScene, paddle: PaddleScene, portage: PortageScene, landing: LandingScene, hammock: HammockScene, storm: StormScene, stars: StargazingScene };
 // Each stop can bring its own scenes; anything it doesn't have comes from Fall Lake's.
 const STOP_SCENES = {
-  newton: { camp: NewtonCampScene, canoe: NewtonCanoeScene, cook: NewtonCookScene },
-  pipestone: { camp: PipestoneCampScene, canoe: PipestoneCanoeScene, cook: PipestoneCookScene },
-  jackfish: { camp: JackfishCampScene, canoe: JackfishCanoeScene, cook: JackfishCookScene },
+  newton: { camp: NewtonCampScene, canoe: NewtonCanoeScene, cook: NewtonCookScene, paddle: NewtonPaddleScene },
+  pipestone: { camp: PipestoneCampScene, canoe: PipestoneCanoeScene, cook: PipestoneCookScene, paddle: PipestonePaddleScene },
+  jackfish: { camp: JackfishCampScene, canoe: JackfishCanoeScene, cook: JackfishCookScene, paddle: JackfishPaddleScene },
 };
 let campPreview = null;                                      // test only: a stop index to look at; never moves you on the trip
 const stopHere = () => (campPreview != null ? STOPS[campPreview] : Trip.stop).id;
-const sceneFor = (key) => (STOP_SCENES[stopHere()] || {})[key] || SCENES[key];
+// Paddling shows the lake you're paddling, which isn't always the camp you left: out on a water leg it's that
+// leg's lake; at a portage landing or the trip's end, the stop you're at.
+const lakeHere = () => {
+  if (campPreview != null || !Trip.seg || Trip.seg.type !== 'water') return stopHere();
+  const s = STOPS.find((st) => st.name === Trip.seg.lake);
+  return s ? s.id : stopHere();
+};
+const sceneFor = (key) => (STOP_SCENES[key === 'paddle' ? lakeHere() : stopHere()] || {})[key] || SCENES[key];
 const taskAt = (t, id) => (!t.at || t.at.includes(id)) && !(t.notAt && t.notAt.includes(id));
 const taskHere = (t) => taskAt(t, stopHere());
 // Camp tasks: everything but paddling and portaging. At each camp you finish one focus session of each
