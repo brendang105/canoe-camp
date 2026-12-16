@@ -25,6 +25,9 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "electronLanguages": [
+      "en-US"
+    ],
     "files": [
       "main.js",
       "preload.js",
@@ -49,12 +52,6 @@
       "target": [
         {
           "target": "dmg",
-          "arch": [
-            "universal"
-          ]
-        },
-        {
-          "target": "zip",
           "arch": [
             "universal"
           ]

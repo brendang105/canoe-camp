@@ -9,8 +9,8 @@ A pixel-art Boundary Waters focus timer. Your campsite is the home screen; pick 
 You need a GitHub account with access to this repo (accept the invitation email first).
 
 1. Sign in to GitHub and open the **[Build for Mac](https://github.com/brendang105/canoe-camp/actions/workflows/mac-build.yml)** runs.
-2. Click the newest run with a green tick. At the bottom of its page, under **Artifacts**, click **CanoeCamp-mac** to download it (about 440 MB).
-3. Open the download if it didn't unzip itself. Inside is `CanoeCamp-0.1.0-mac.dmg` (and a `.zip` of the same app, which you don't need).
+2. Click the newest run with a green tick. At the bottom of its page, under **Artifacts**, click **CanoeCamp-mac** to download it.
+3. Open the download if it didn't unzip itself. Inside is `CanoeCamp-0.1.0-mac.dmg`.
 4. Open the `.dmg` and drag **Canoe Camp** into **Applications**.
 5. Open Canoe Camp from Applications. The first time, macOS says it can't verify the app (it isn't notarized by Apple). Click **Done**, then go to **System Settings → Privacy & Security**, scroll down to "Canoe Camp was blocked…", click **Open Anyway** and confirm with your password.
 
@@ -43,7 +43,7 @@ Testing the camps: `npm run camps` (or http://localhost:5178/?test=1 in the brow
 npm run dist
 ```
 
-This builds `dist/CanoeCamp-0.1.0-portable.exe` (about 105 MB, 64-bit Windows), a single file that runs without installing. Each person's trip and catch log are saved on their own computer. The .exe isn't code-signed, so the first time it runs Windows shows "Windows protected your PC": click **More info**, then **Run anyway**. The build leaves out the mockups and docs. The icons are `build/icon.png` and `build/icon-mac.png`, drawn by `npx electron tools/make-icon.js`.
+This builds `dist/CanoeCamp-0.1.0-portable.exe` (about 100 MB, 64-bit Windows; only Electron's English language file is included, since the game is in English), a single file that runs without installing. Each person's trip and catch log are saved on their own computer. The .exe isn't code-signed, so the first time it runs Windows shows "Windows protected your PC": click **More info**, then **Run anyway**. The build leaves out the mockups and docs. The icons are `build/icon.png` and `build/icon-mac.png`, drawn by `npx electron tools/make-icon.js`.
 
 ### Building the Mac app
 
@@ -53,7 +53,7 @@ A Mac build can't be made on Windows, so GitHub builds it on one of its Macs. Pu
 gh workflow run mac-build.yml
 ```
 
-When it finishes (two or three minutes once one of GitHub's Macs is free), download the `CanoeCamp-mac` artifact from the run. It holds `CanoeCamp-0.1.0-mac.dmg` and a `.zip` of the same app. It's one universal app for Apple Silicon and Intel Macs. On a Mac you can also build it yourself with `npm install` then `npm run dist:mac`, or just run it from the code with `npm install` then `npm start`.
+When it finishes (two or three minutes once one of GitHub's Macs is free), download the `CanoeCamp-mac` artifact from the run. It holds `CanoeCamp-0.1.0-mac.dmg`, one universal app for Apple Silicon and Intel Macs. On a Mac you can also build it yourself with `npm install` then `npm run dist:mac`, or just run it from the code with `npm install` then `npm start`.
 
 The Mac app is ad-hoc signed but not notarized by Apple (that needs a paid Apple developer account), which is why it needs **Open Anyway** the first time (see Install on a Mac above). Running `xattr -dr com.apple.quarantine "/Applications/Canoe Camp.app"` in Terminal once does the same.
 
