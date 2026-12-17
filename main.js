@@ -1,6 +1,7 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, screen, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Menu, shell } = require('electron');
 const path = require('path');
+const fs = require('fs');
 
 const MAC = process.platform === 'darwin';
 const NORMAL = { width: 960, height: 540 };
@@ -44,6 +45,57 @@ function createWindow() {
   win.on('focus', () => win.flashFrame(false));
   win.on('closed', () => { win = null; });
 }
+
+// ---------- save files ----------
+// Progress is written to plain JSON files in Documents/Canoe Camp/Saves, so it's easy to find, back up or copy to
+// another computer: profile.json (settings, and which trip you were last on, where and when) and one file per trip
+// (boundary-waters.json: the trip, the cooler and the catch log). The game keeps its working copy in the page's
+// storage as before; every change there is passed on here, and when the app starts, the files win.
+const SAVES_DIR = process.env.FT_SAVES || path.join(app.getPath('documents'), 'Canoe Camp', 'Saves');   // FT_SAVES: tests only
+const SAVE_KEYS = {                                   // page storage key -> [file, field]
+  'canoeCamp.settings.v1': ['profile', 'settings'],
+  'canoeCamp.profile': ['profile', 'last'],
+  'canoeCamp.trip.v2': ['boundary-waters', 'trip'],
+  'canoeCamp.cooler.v1': ['boundary-waters', 'cooler'],
+  'canoeCamp.journal.v1': ['boundary-waters', 'journal'],
+};
+const saveFiles = {};                                 // file -> its contents
+const saveTimers = {};
+const savePath = (file) => path.join(SAVES_DIR, file + '.json');
+function loadSaves() {
+  const values = {};
+  try { fs.mkdirSync(SAVES_DIR, { recursive: true }); } catch (_) { return { dir: SAVES_DIR, values, ok: false }; }
+  for (const file of new Set(Object.values(SAVE_KEYS).map((m) => m[0]))) {
+    let data = null;
+    try { data = JSON.parse(fs.readFileSync(savePath(file), 'utf8')); } catch (e) {
+      // a file that won't read is kept aside (not overwritten), and the game's own copy carries on
+      if (e.code !== 'ENOENT') try { fs.renameSync(savePath(file), savePath(file).replace(/\.json$/, `.unreadable-${Date.now()}.json`)); } catch (_) {}
+    }
+    saveFiles[file] = data && typeof data === 'object' ? data : { version: 1 };
+  }
+  for (const [key, [file, field]] of Object.entries(SAVE_KEYS)) if (saveFiles[file][field] !== undefined) values[key] = JSON.stringify(saveFiles[file][field]);
+  return { dir: SAVES_DIR, values, ok: true };
+}
+function flushSave(file) {
+  clearTimeout(saveTimers[file]); delete saveTimers[file];
+  const p = savePath(file), tmp = p + '.tmp';
+  try { fs.writeFileSync(tmp, JSON.stringify(saveFiles[file], null, 2)); fs.renameSync(tmp, p); }   // whole or not at all
+  catch (e) { console.warn('could not write save file', p, e.message); }
+}
+function writeSave(key, str) {
+  const m = SAVE_KEYS[key];
+  if (!m || typeof str !== 'string') return;
+  let v; try { v = JSON.parse(str); } catch (_) { return; }
+  const [file, field] = m;
+  saveFiles[file] = saveFiles[file] || { version: 1 };
+  saveFiles[file][field] = v;
+  saveFiles[file].savedAt = new Date().toISOString();
+  if (!saveTimers[file]) saveTimers[file] = setTimeout(() => flushSave(file), 400);
+}
+ipcMain.on('saves:load', (e) => { e.returnValue = loadSaves(); });
+ipcMain.on('saves:write', (_e, key, str) => writeSave(key, str));
+ipcMain.handle('saves:open', () => shell.openPath(SAVES_DIR));
+app.on('before-quit', () => { for (const file of Object.keys(saveTimers)) flushSave(file); });
 
 function setMini(on) {
   if (!win || on === mini) return mini;

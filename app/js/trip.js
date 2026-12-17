@@ -43,7 +43,7 @@ const CARRIES = [
 const Trip = (() => {
   const KEY = 'canoeCamp.trip.v2';                     // v2: progress through a segment is a fraction (one segment = one session)
   const st = Object.assign({ seg: 0, done: 0, stop: 0, trips: 0, did: [] }, JSON.parse(localStorage.getItem(KEY) || 'null') || migrate());
-  const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+  const save = () => store(KEY, JSON.stringify(st));
   const seg = () => ROUTE[st.seg] || null;
   const events = [];                                   // 'arrive' / 'landing' / 'putin' messages for the HUD
   const push = (text) => events.push({ text, at: Date.now() });

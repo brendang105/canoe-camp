@@ -6,7 +6,7 @@
   <title>Canoe Camp</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body data-screen="home">
+<body data-screen="title">
   <canvas id="screen" width="320" height="180"></canvas>
 
   <div id="titlebar">
@@ -16,9 +16,22 @@
     <button id="btnClose" title="Close">&#x2715;</button>
   </div>
 
-  <nav id="homeMenu" class="sign">
+  <section id="titleMenu" class="panel" hidden aria-labelledby="titleName">
+    <h1 id="titleName">Canoe Camp</h1>
+    <p class="tagline">A focus timer in the north woods</p>
+    <h3>Trips</h3>
+    <div id="tripList"></div>
+    <div class="titlerow">
+      <button id="titleSettings" class="btn small">Settings</button>
+      <button id="titleQuit" class="btn small">Quit</button>
+    </div>
+    <p id="saveNote" class="savenote"></p>
+  </section>
+
+  <nav id="homeMenu" class="sign" hidden>
     <button id="btnTasks" class="btn">Tasks</button>
     <button id="btnSettings" class="btn">Settings</button>
+    <button id="btnTitle" class="btn">Menu</button>
   </nav>
 
   <button id="btnJournal" title="Catch log (J)" aria-label="Catch log">

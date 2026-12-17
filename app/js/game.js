@@ -31,18 +31,18 @@ const TASKS = {
 const SETTINGS_KEY = 'canoeCamp.settings.v1';
 const settings = Object.assign({ time: 'auto', weather: 'auto', timerHud: 'show', chime: true, focusMin: 25, shortMin: 5, longMin: 15, cycle: 4, ambience: 0.6, paddle: 1 },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
-const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+const saveSettings = () => store(SETTINGS_KEY, JSON.stringify(settings));
 
 // ---------- cooler: fish you caught, waiting to be cooked (newest last) ----------
 const COOLER_KEY = 'canoeCamp.cooler.v1';
 const cooler = JSON.parse(localStorage.getItem(COOLER_KEY) || '[]');
-const saveCooler = () => localStorage.setItem(COOLER_KEY, JSON.stringify(cooler.slice(-12)));
+const saveCooler = () => store(COOLER_KEY, JSON.stringify(cooler.slice(-12)));
 const dishName = (fish) => (fish ? FISH[fish].name : 'Potatoes and onions');
 
 // ---------- journal: every catch (and skunked session), plus distance paddled ----------
 const JOURNAL_KEY = 'canoeCamp.journal.v1';
 const journal = Object.assign({ catches: [], km: 0 }, JSON.parse(localStorage.getItem(JOURNAL_KEY) || '{}'));
-const saveJournal = () => { journal.catches = journal.catches.slice(-1000); localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal)); };
+const saveJournal = () => { journal.catches = journal.catches.slice(-1000); store(JOURNAL_KEY, JSON.stringify(journal)); };
 const FISH_SIZE = { walleye: [13, 27], smallmouth: [10, 20], pike: [18, 40], laketrout: [16, 32] };   // inches
 const rollLength = (f) => { const [a, b] = FISH_SIZE[f]; return Math.round((a + (b - a) * Math.pow(Math.random(), 1.8)) * 2) / 2; };
 const fmtIn = (n) => n + '"';
@@ -55,9 +55,39 @@ function logCatch(f, where) {
   return e;
 }
 
+// ---------- trips, and where you last were ----------
+// The start menu lists the trips. There's one so far; each new one gets an entry here (and its own save file,
+// see main.js), and the menu leaves room for more.
+const TRIPS = [
+  { id: 'boundary-waters', name: 'Boundary Waters', route: 'Fall Lake to Jackfish Bay · four lakes, three portages' },
+];
+const TRIP_SLOTS = 3;                                        // cards on the menu: the trips, then "more to come"
+// Where you were last time (read before this visit writes over it): for the menu's "last played".
+const PROFILE_KEY = 'canoeCamp.profile';
+const lastVisit = (() => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch (_) { return null; } })();
+// Note where you are now, whenever it changes (and every few minutes while you're playing, for the time).
+let whereNoted = '', whereNotedAt = 0;
+function noteWhere() {
+  if (game.screen === 'title' || campPreview != null) return;        // the menu and the test preview aren't "being there"
+  const doing = game.screen === 'task' ? TASKS[game.task].name : 'At camp';
+  const sig = tripWhere().text + '|' + doing;
+  if (sig === whereNoted && Date.now() - whereNotedAt < 5 * 60 * 1000) return;
+  whereNoted = sig; whereNotedAt = Date.now();
+  store(PROFILE_KEY, JSON.stringify({ trip: 'boundary-waters', where: tripWhere().text, doing, stop: Trip.stop.name, at: new Date().toISOString() }));
+}
+const fmtWhen = (iso) => {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const today = new Date(), y = new Date(today); y.setDate(today.getDate() - 1);
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === today.toDateString()) return 'today, ' + time;
+  if (d.toDateString() === y.toDateString()) return 'yesterday, ' + time;
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + time;
+};
+
 // ---------- game state ----------
 const game = {
-  screen: 'home',      // 'home' | 'task'
+  screen: 'title',     // 'title' (the start menu) | 'home' (at camp) | 'task'
   task: null,
   phase: 'ready',      // 'ready' | 'focus' | 'short' | 'long'
   running: false, paused: false,
@@ -101,7 +131,7 @@ function campTaskDone(id) {
   if (left && !campToDo().length) Trip.events.push({ text: `Everything done at ${Trip.stop.name}. Paddle on when you're ready`, at: Date.now() });
 }
 function currentScene() {
-  if (game.screen === 'home') return { scene: sceneFor('camp'), mode: 'idle' };
+  if (game.screen !== 'task') return { scene: sceneFor('camp'), mode: 'idle' };   // the start menu sits over the camp
   const task = TASKS[game.task];
   if (game.phase === 'long') return { scene: sceneFor('camp'), mode: 'sleep', hour: TIME_PRESETS.night };
   if (task.portages) {
@@ -199,6 +229,9 @@ const Actions = {
   // at the put-in: carry on as paddling without losing the session
   paddleOn() { if (game.screen === 'task' && TASKS[game.task].portages && acrossPortage()) paddleOn(); },
   home() { game.screen = 'home'; game.running = false; game.paused = false; game.phase = 'ready'; game.count = 0; UI.sync(); },
+  // the start menu, and on from it to the trip's camp
+  toTitle() { if (game.screen === 'home') { UI.close(); game.screen = 'title'; buildTripList(); UI.sync(); } },
+  continueTrip() { if (game.screen === 'title') { game.screen = 'home'; UI.close(); noteWhere(); } },
 };
 
 // timer runs on its own interval so it keeps going while the window is hidden
@@ -290,6 +323,7 @@ const fmt = (s) => { s = Math.ceil(s); return String(Math.floor(s / 60)).padStar
 
 function drawHUD(ctx, L, t, dt = 1 / 12, scene = currentScene().scene) {
   const cream = '#f3ead6', dim = 'rgba(243,234,214,0.75)';
+  if (game.screen === 'title') return;                         // the start menu says it all
   if (game.screen === 'home') {
     const label = (settings.time === 'auto' ? '' : TIME_LABELS[settings.time] + ' · ') + WEATHER[activeWeather()].label;
     if (campPreview != null) drawText(ctx, `Test preview · ${STOPS[campPreview].name} camp`, 6, 6, '#e8b04a');
@@ -409,7 +443,8 @@ const UI = {
   open(name) { this.panel = name; this.sync(); },
   close() { this.panel = null; this.sync(); },
   sync() {
-    const home = game.screen === 'home';
+    const home = game.screen === 'home', task = game.screen === 'task';
+    $('titleMenu').hidden = game.screen !== 'title' || !!this.panel;
     document.body.dataset.screen = game.screen;
     document.body.dataset.phase = game.phase;
     $('homeMenu').hidden = !home || !!this.panel;
@@ -419,13 +454,13 @@ const UI = {
     $('btnJournal').hidden = !home || !!this.panel;
     $('mapPanel').hidden = this.panel !== 'map';
     $('btnMap').hidden = !home || !!this.panel;
-    $('taskControls').hidden = home || !!this.panel;                    // settings can open over a task; the bar steps aside
-    $('startBtn').hidden = home || game.phase !== 'ready';
+    $('taskControls').hidden = !task || !!this.panel;                    // settings can open over a task; the bar steps aside
+    $('startBtn').hidden = !task || game.phase !== 'ready';
     $('startBtn').textContent = `Start focus ${Math.min(game.count + 1, cycleLen())}/${cycleLen()}`;
     $('pauseBtn').textContent = game.paused ? 'Resume' : 'Pause';
     $('pauseBtn').disabled = !game.running;
     $('skipBtn').disabled = !game.running;
-    $('paddleOnBtn').hidden = home || !TASKS[game.task] || !TASKS[game.task].portages || !acrossPortage();
+    $('paddleOnBtn').hidden = !task || !TASKS[game.task] || !TASKS[game.task].portages || !acrossPortage();
     $('timeVal').textContent = TIME_LABELS[settings.time];
     $('weatherVal').textContent = WEATHER_LABELS[settings.weather] + (settings.weather === 'auto' ? ` (${WEATHER[activeWeather()].label})` : '');
     $('chimeVal').textContent = settings.chime ? 'On' : 'Off';
@@ -534,6 +569,40 @@ function buildMap() {
   }
 }
 function openMap() { buildMap(); UI.open('map'); }
+
+// ---------- the start menu ----------
+function buildTripList() {
+  const list = $('tripList');
+  list.innerHTML = '';
+  for (const t of TRIPS) {
+    const fresh = !lastVisit && !whereNoted && Trip.index === 0 && Trip.state.done === 0 && !Trip.trips;
+    const b = document.createElement('button');
+    b.className = 'trip';
+    const add = (cls, text) => { if (!text) return; const s = document.createElement('span'); s.className = cls; s.textContent = text; b.appendChild(s); };
+    add('trip-name', t.name);
+    add('trip-route', t.route + (Trip.trips ? ` · trip ${Trip.trips + 1}` : ''));
+    add('trip-where', fresh ? 'Not started yet: you put in at Fall Lake' : Trip.complete ? `Trip complete at ${Trip.stop.name}` : tripWhere().text);
+    if (!fresh && !whereNoted && lastVisit && lastVisit.at) add('trip-when', `Last here ${fmtWhen(lastVisit.at)}` + (lastVisit.doing && lastVisit.doing !== 'At camp' ? ` · ${lastVisit.doing.toLowerCase()}` : ''));
+    add('trip-go', fresh ? 'Start ▶' : 'Continue ▶');
+    b.onclick = Actions.continueTrip;
+    list.appendChild(b);
+  }
+  for (let i = TRIPS.length; i < TRIP_SLOTS; i++) {
+    const d = document.createElement('div');
+    d.className = 'trip empty';
+    d.textContent = 'More trips to come';
+    list.appendChild(d);
+  }
+  const note = $('saveNote');
+  note.innerHTML = '';
+  if (SaveFiles && SaveFiles.ok) {
+    note.append('Saved in ' + SaveFiles.dir + ' ');
+    const open = document.createElement('button');
+    open.textContent = 'Open folder';
+    open.onclick = () => SaveFiles.open();
+    note.appendChild(open);
+  } else note.textContent = SaveFiles ? 'The save folder could not be made: progress is kept in the app only.' : 'Browser preview: progress is kept in this browser only.';
+}
 // test only: look at another stop's camp and tasks. The trip itself doesn't change.
 function previewCamp(i) {
   campPreview = i === campPreview || i === Trip.state.stop ? null : i;
@@ -552,6 +621,10 @@ function wireUI() {
   buildTaskList();
   $('btnTasks').onclick = () => { buildTaskList(); UI.open('tasks'); };
   $('btnSettings').onclick = () => UI.open('settings');
+  $('btnTitle').onclick = Actions.toTitle;
+  $('titleSettings').onclick = () => UI.open('settings');
+  $('titleQuit').onclick = () => Desk.close();
+  $('titleQuit').hidden = !window.desk;                              // nothing to quit in the browser preview
   $('btnJournal').onclick = () => { buildJournal(); UI.open('journal'); };
   $('btnMap').onclick = openMap;
   if (TEST) {
@@ -604,6 +677,7 @@ function wireUI() {
     if (e.key === ' ') { e.preventDefault(); if (game.screen === 'task') Actions.togglePause(); }
     else if (e.key === 'm' || e.key === 'M') Desk.toggleMini();
     else if (e.key === 'Escape') { if (UI.panel) UI.close(); }
+    else if (e.key === 'Enter' && game.screen === 'title' && !UI.panel && document.activeElement === document.body) Actions.continueTrip();
     else if ((e.key === 't' || e.key === 'T') && game.screen === 'home') { if (UI.panel === 'map') UI.close(); else if (!UI.panel) openMap(); }
     else if ((e.key === 'j' || e.key === 'J') && game.screen === 'home') { if (UI.panel === 'journal') UI.close(); else if (!UI.panel) { buildJournal(); UI.open('journal'); } }
   });
@@ -611,4 +685,8 @@ function wireUI() {
 }
 
 wireUI();
+buildTripList();
+// first run with save files: write what's here out to them, so the files exist from the start
+if (SaveFiles) for (const k of [SETTINGS_KEY, 'canoeCamp.trip.v2', COOLER_KEY, JOURNAL_KEY, PROFILE_KEY]) { const v = localStorage.getItem(k); if (v != null) SaveFiles.write(k, v); }
+setInterval(noteWhere, 2000);
 frame();

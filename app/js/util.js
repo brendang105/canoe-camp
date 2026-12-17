@@ -21,6 +21,14 @@ function mixRGB(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]
 function mixHex(a, b, t) { return rgb2hex(mixRGB(hex2rgb(a), hex2rgb(b), t)); }
 function rgba(hex, a) { const c = hex2rgb(hex); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
 
+// Saving: into the page's storage, and into the save files as well when the app has them (main.js, preload.js).
+// In the browser preview there are no files, and the page's storage is all there is.
+const SaveFiles = window.saveFiles || null;
+function store(key, value) {
+  try { localStorage.setItem(key, value); } catch (_) {}
+  if (SaveFiles) SaveFiles.write(key, value);
+}
+
 function makeLayer(w = W, h = H) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;

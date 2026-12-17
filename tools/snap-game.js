@@ -55,6 +55,7 @@ app.whenReady().then(async () => {
     await win.loadFile(page);
     const url = await win.webContents.executeJavaScript(`(async () => {
       const s = ${JSON.stringify(s)};
+      Actions.continueTrip();                                       // past the start menu, to the camp
       if (s.task) {
         Actions.chooseTask(s.task);
         if (s.phase) { game.count = s.phase === 'long' ? cycleLen() : 1; startPhase(s.phase); }

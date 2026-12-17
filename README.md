@@ -9,12 +9,12 @@ A pixel-art Boundary Waters focus timer. Your campsite is the home screen; pick 
 You need a GitHub account with access to this repo (accept the invitation email first).
 
 1. Sign in to GitHub and open the **[Build for Mac](https://github.com/brendang105/canoe-camp/actions/workflows/mac-build.yml)** runs.
-2. Click the newest run with a green tick. At the bottom of its page, under **Artifacts**, click **CanoeCamp-mac** to download it.
+2. Click the newest run with a green tick. At the bottom of its page, under **Artifacts**, click **CanoeCamp-mac** to download it (about 220 MB).
 3. Open the download if it didn't unzip itself. Inside is `CanoeCamp-0.1.0-mac.dmg`.
 4. Open the `.dmg` and drag **Canoe Camp** into **Applications**.
 5. Open Canoe Camp from Applications. The first time, macOS says it can't verify the app (it isn't notarized by Apple). Click **Done**, then go to **System Settings → Privacy & Security**, scroll down to "Canoe Camp was blocked…", click **Open Anyway** and confirm with your password.
 
-After that it opens like any other app. It runs on Apple Silicon and Intel Macs. Your trip and catch log are saved on your Mac, separately from the app, so they carry over when you install a newer build the same way.
+After that it opens like any other app. It runs on Apple Silicon and Intel Macs. Your trip and catch log are saved in Documents/Canoe Camp/Saves, separately from the app, so they carry over when you install a newer build the same way (see [Start menu and saves](#start-menu-and-saves)).
 
 Or run it straight from the code: install Node.js 22 or newer from nodejs.org, then in Terminal:
 
@@ -43,7 +43,7 @@ Testing the camps: `npm run camps` (or http://localhost:5178/?test=1 in the brow
 npm run dist
 ```
 
-This builds `dist/CanoeCamp-0.1.0-portable.exe` (about 100 MB, 64-bit Windows; only Electron's English language file is included, since the game is in English), a single file that runs without installing. Each person's trip and catch log are saved on their own computer. The .exe isn't code-signed, so the first time it runs Windows shows "Windows protected your PC": click **More info**, then **Run anyway**. The build leaves out the mockups and docs. The icons are `build/icon.png` and `build/icon-mac.png`, drawn by `npx electron tools/make-icon.js`.
+This builds `dist/CanoeCamp-0.1.0-portable.exe` (about 100 MB, 64-bit Windows; only Electron's English language file is included, since the game is in English), a single file that runs without installing. Each person's trip and catch log are saved on their own computer, in Documents\Canoe Camp\Saves. The .exe isn't code-signed, so the first time it runs Windows shows "Windows protected your PC": click **More info**, then **Run anyway**. The build leaves out the mockups and docs. The icons are `build/icon.png` and `build/icon-mac.png`, drawn by `npx electron tools/make-icon.js`.
 
 ### Building the Mac app
 
@@ -59,6 +59,17 @@ The Mac app is ad-hoc signed but not notarized by Apple (that needs a paid Apple
 
 On a Mac the window keeps its own title bar buttons (mini mode, minimize, close), and the menu bar has only the app and Window menus. A finished timer bounces the Dock icon. Mini mode floats over full-screen apps too.
 
+## Start menu and saves
+
+The game opens on a start menu over your camp. It lists the trips: **Boundary Waters** (Fall Lake to Jackfish Bay) shows where you are on it and when you were last there, and what you were doing. Click it, or press `Enter`, to continue to camp. There's room on the menu for more trips to come. **Settings** works from the menu too, and **Quit** closes the app. At camp, **Menu** on the sign takes you back (not during a task, so it can't interrupt a timer).
+
+Progress is saved to plain files in **Documents\Canoe Camp\Saves** (Documents/Canoe Camp/Saves on a Mac), and the menu shows the folder with an **Open folder** link:
+
+- `profile.json`: your settings, and where you last were (the trip, the place, what you were doing and when)
+- `boundary-waters.json`: the trip (where you are on the route and the camp tasks done), the cooler and the catch log
+
+Every change is written there as you play. When the app starts, the files win, so you can back them up, or copy the folder to another computer to carry on there. If a file can't be read, it's renamed (`profile.unreadable-….json`) and kept rather than overwritten, and the game carries on from its own copy. The first time you open this version, your existing progress is written out to the folder. The browser preview (`npm run serve`) has no save files: progress stays in that browser.
+
 ## Controls
 
 | Key / button | What it does |
@@ -70,6 +81,7 @@ On a Mac the window keeps its own title bar buttons (mini mode, minimize, close)
 | `J` | Open or close the catch log (at camp) |
 | `T` | Open or close the trip map (at camp) |
 | `Esc` | Close a menu |
+| `Enter` | On the start menu: continue the trip |
 
 ## How a cycle works
 
@@ -150,7 +162,8 @@ To see all the mockups animated, run `npm run serve` and open http://localhost:5
 
 ## Code map
 
-- `main.js`: Electron window, mini mode, taskbar flash when a session ends
+- `main.js`: Electron window, mini mode, taskbar flash when a session ends, and the save files (`FT_SAVES=<folder>` points them somewhere else, for tests)
+- `preload.js`: loads the save files into the game before it starts, and passes its saves on to them
 - `app/js/lighting.js`: time-of-day keyframes, weather presets, colour shader
 - `app/js/sprites.js`: palette, character, canoe, tent, trees, rocks
 - `app/js/scenes.js`: camp (home and long break), shore fishing, trail, canoe fishing, paddling (Fall Lake's, shared by the others), cooking
@@ -162,7 +175,7 @@ To see all the mockups animated, run `npm run serve` and open http://localhost:5
 - `app/js/map.js`: the trip map
 - `app/js/audio.js`: synthesized ambience
 - `app/js/hudcover.js`: the leaves and chickadees that can cover the timer
-- `app/js/game.js`: timer state machine, HUD, menus, cooler, catch log and trip map panel
+- `app/js/game.js`: timer state machine, HUD, the start menu and other menus, cooler, catch log and trip map panel
 - `app/mockups/`: the campsite mockups, the timer cover test and the paddling test, all four lakes at once (not loaded by the game)
 - `tools/`: `snap-game.js` (the screenshots), `snap-campsites.js` (the mockup pictures), `make-icon.js` (the app icons), `serve.js` (the browser preview)
 
